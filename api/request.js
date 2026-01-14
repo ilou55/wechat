@@ -1,0 +1,58 @@
+import { ENV } from '@/common/env'
+
+// console.log(ENV.API_BASE_URL)
+
+
+// request.js
+const BASE_URL = ENV.API_BASE_URL + "/api"
+
+// 请求拦截器（可以处理 token）
+const requestInterceptor = (options) => {
+    const headers = options.header || {}
+    if (options.needToken) {
+        const token = uni.getStorageSync('token')
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`
+        } else {
+            // token 缺失可以统一处理跳转登录
+            uni.showToast({ title: '请先登录', icon: 'error' })
+            throw new Error('TOKEN_MISSING')
+        }
+    }
+    options.header = headers
+    return options
+}
+
+// 响应拦截器（统一处理业务错误）
+const responseInterceptor = (res) => {
+    if (res.statusCode !== 200) {
+        uni.showToast({ title: `HTTP错误 ${res.statusCode}`, icon: 'error' })
+        throw res
+    }
+    // 假设后端返回格式 { code: 0, data, msg }
+    const { success, code, data, msg } = res.data
+    if (!success) {
+        uni.showToast({ title: msg || '接口异常', icon: 'error' })
+        throw res.data
+    }
+    return data
+}
+
+// 通用请求函数
+export const request = async (url, options = {}, method = 'GET',) => {
+    const { data = {}, needToken = false } = options
+    try {
+        const requestOptions = requestInterceptor({ url: BASE_URL + url, method, data, needToken })
+        const res = await new Promise((resolve, reject) => {
+            uni.request({
+                ...requestOptions,
+                success: resolve,
+                fail: reject
+            })
+        })
+        return responseInterceptor(res)
+    } catch (err) {
+        // 可以做全局日志/上报
+        throw err
+    }
+}

@@ -51,5 +51,23 @@ export default {
 </script>
 
 <style>
+.row,
+.flex {
+	display: flex;
+}
+
+.between {
+	justify-content: space-between;
+}
+
+.center {
+	align-items: center;
+}
+
+.flex-col {
+	display: flex;
+	flex-direction: column;
+}
+
 /*每个页面公共css */
 </style>
