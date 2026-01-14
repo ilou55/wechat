@@ -195,10 +195,12 @@
 <script setup>
 import { get_nav } from "@/api/user"
 import { onMounted, ref } from 'vue'
+import { navigateTo } from "@/utils/route"
 
 const userinfo = ref({
     level: false,
     phoneNumber: "",
+    openid: "1",
     avatarUrl: "https://www.bing.com/th/id/OIP.qOVNXup8kQ0DZg7RTVN3ZwHaE8?w=276&h=211&c=8&rs=1&qlt=90&o=6&pid=3.1&rm=2"
 })
 const busslist = ref([])
@@ -285,30 +287,20 @@ onMounted(async () => {
     busslist.value = res.busslist
 })
 
-const gotopage = (e) => {
-    console.log(e)
-
-    if (!userinfo.value.phoneNumber || !userinfo.value.avatarUrl || !userinfo.value.nickName) {
-        new that.Errdata('请先绑定用户手机号，并完善用户头像、昵称！', 3000, 'none').errlist()
-        return false
-    } else {
-        var urls = '../../pages/' + e.pages + '/' + e.pages + '?openid=' + this.userinfo.openid + '&level=' + this.userinfo.level + '&stype=' + e.parameter
-        uni.navigateTo({
-            url: urls
-        })
-    }
-}
 
 const navurl = (e) => {
-    console.log(e)
+    // console.log(e.currentTarget.dataset)
+    const pages = e.currentTarget.dataset.type
+    const parameter = e.currentTarget.dataset.parameter
+
+    // if (!userinfo.value.phoneNumber || !userinfo.value.avatarUrl || !userinfo.value.nickName) {
+    //     new that.Errdata('请先绑定用户手机号，并完善用户头像、昵称！', 3000, 'none').errlist()
+    //     return
+    // }
 
     if (e.currentTarget.dataset.stype == 'bussnav' || e.currentTarget.dataset.stype == 'usernav') {
-        const arg = {
-            "pages": e.currentTarget.dataset.type,
-            "parameter": e.currentTarget.dataset.parameter
-        }
-        gotopage(arg)
-        return false
+        const url = '../subpkg_one/' + pages + '/index' + '?openid=' + userinfo.value.openid + '&level=' + userinfo.value.level + '&stype=' + parameter
+        navigateTo(url)
     }
 
     //             uni.showLoading({ title: '读取用户权限...' })
@@ -635,10 +627,6 @@ const onChooseAvatar = (e) => {
     overflow: hidden;
     border-radius: 60rpx;
     border: 5rpx solid #fff;
-}
-
-page {
-    background-color: #f1f1f1;
 }
 
 button {

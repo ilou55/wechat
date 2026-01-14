@@ -51,22 +51,10 @@ export default {
 </script>
 
 <style>
-.row,
-.flex {
-	display: flex;
-}
+@import "@/common/styles/base.css";
 
-.between {
-	justify-content: space-between;
-}
-
-.center {
-	align-items: center;
-}
-
-.flex-col {
-	display: flex;
-	flex-direction: column;
+page {
+	background-color: #f1f1f1;
 }
 
 /*每个页面公共css */

@@ -7,12 +7,6 @@
 			}
 		},
 		{
-			"path": "pages/index/index",
-			"style": {
-				"navigationBarTitleText": "需求大厅"
-			}
-		},
-		{
 			"path": "pages/user/index",
 			"style": {
 				"navigationBarTitleText": "我的",
@@ -27,10 +21,30 @@
 		"navigationBarBackgroundColor": "#ffffff",
 		"backgroundColor": "#000000"
 	},
-	"uniIdRouter": {},
+	"subPackages": [
+		{
+			"root": "pages/subpkg_one",
+			"pages": [
+				{
+					"path": "order/index",
+					"style": {
+						"navigationBarTitleText": "我的订单"
+					}
+				},
+				{
+					"path": "pageshow/index",
+					"style": {
+						"navigationBarTitleText": "",
+						"navigationBarBackgroundColor": "#f5f5dc"
+					}
+				}
+			]
+		}
+	],
 	"requiredPrivateInfos": [
 		"getLocation"
 	],
+	"usingComponents": {},
 	"tabBar": {
 		"color": "#000000",
 		"selectedColor": "#07c160",
