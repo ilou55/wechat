@@ -1,4 +1,3 @@
-import "../request"
 import { request } from "../request"
 
 

@@ -1,216 +1,223 @@
 // utils/socket.js
-
 import { ENV } from '@/common/env'
 
-// console.log(ENV.API_BASE_URL)
-console.log(ENV.WS_URL)
+let socketTask = null
+let reconnectTimer = null
+let heartbeatTimer = null
+let lockReconnect = false
 
-
-
-let socketTask = null;
-let lockReconnect = false;
-let heartbeatTimer = null;
-let reconnectTimer = null;
-
-const DEFAULT_HEARTBEAT_INTERVAL = 10000; // 10s 可根据后端调整
-const DEFAULT_RECONNECT_DELAY = 3000;
+const HEARTBEAT_INTERVAL = 10000
+const RECONNECT_DELAY = 3000
+const HEARTBEAT_TIMEOUT = 30000
 
 class SocketManager {
     constructor() {
-        this.url = ENV.WS_URL;
-        this.isConnected = false;
-        this.messageQueue = []; // 连接前/重连期间待发送消息缓存
-        this.onMessageCallback = null;
-        this.onOpenCallback = null;
-        this.onCloseCallback = null;
-        this.heartbeatInterval = DEFAULT_HEARTBEAT_INTERVAL;
-        this.reconnectDelay = DEFAULT_RECONNECT_DELAY;
-        this.lastPongTime = 0;
+
+        this.baseUrl = ENV.WS_URL
+
+        // 状态机
+        this.isOpen = false        // API 层 open
+        this.isConnected = false  // 业务层 connected（真正连上）
+        this.manualClose = false
+
+        this.lastPongTime = 0
+        this.messageQueue = []
+
+        // 回调
+        this.onOpenCallback = null
+        this.onMessageCallback = null
+        this.onCloseCallback = null
     }
 
-    init({ param, onMessage, onOpen, onClose, heartbeatInterval, reconnectDelay }) {
-        this.url = buildWSUrl(this.url, param)
-        if (onMessage) this.onMessageCallback = onMessage;
-        if (onOpen) this.onOpenCallback = onOpen;
-        if (onClose) this.onCloseCallback = onClose;
-        if (heartbeatInterval) this.heartbeatInterval = heartbeatInterval;
-        if (reconnectDelay) this.reconnectDelay = reconnectDelay;
-
-        this.connect();
+    init({ param, onOpen, onMessage, onClose }) {
+        this.url = buildWSUrl(this.baseUrl, param)
+        this.onOpenCallback = onOpen
+        this.onMessageCallback = onMessage
+        this.onCloseCallback = onClose
+        this.connect()
     }
+
+    /* ================== 连接 ================== */
 
     connect() {
-        if (!this.url) return;
-        // 防止重复创建
-        if (this.isConnected || socketTask) return;
+        if (!this.url) return
+        if (socketTask || lockReconnect) return
 
-        // 小程序/uni-app 连接
-        // 可把 token 放在 query 或者在协议里（视后端支持）
+        console.log('[WS] connect →', this.url)
+
         socketTask = uni.connectSocket({
             url: this.url,
-            // header: { 'content-type': 'application/json' }, // 微信小程序可传 header（但以官方文档为准）
-            success: () => {
-                // console.log('connectSocket called');
+            success() {
+                console.log('socket connected')
             },
-            fail: (err) => {
-                console.error('connectSocket fail', err);
-                this.reconnect();
+            fail: err => {
+                console.error('[WS] connect fail', err)
+                this._safeReconnect()
             }
-        });
+        })
 
-        // 绑定事件
-        uni.onSocketOpen((res) => {
-            this.isConnected = true;
-            lockReconnect = false;
-            this.lastPongTime = Date.now();
-            console.log('WebSocket open', res);
-            this._flushQueue();
-            this._startHeartbeat();
-            if (typeof this.onOpenCallback === 'function') this.onOpenCallback(res);
-        });
+        socketTask.onOpen(() => {
+            // ⚠️ 注意：这里只代表 socket 创建成功
+            this.isOpen = true
+            console.log('[WS] api open')
+        })
 
-        uni.onSocketError((err) => {
-            console.error('WebSocket error', err);
-            this.isConnected = false;
-            this._stopHeartbeat();
-            this.reconnect();
-        });
-
-        uni.onSocketMessage((msg) => {
-            // console.log(msg)
-            let data = msg.data;
-
-            try {
-                if (typeof data === 'string') {
-                    data = JSON.parse(data);
-                }
-            } catch (e) {
-                console.warn('socket message parse error', e);
+        socketTask.onMessage(msg => {
+            let data = msg.data
+            if (typeof data === 'string') {
+                try { data = JSON.parse(data) } catch { }
             }
 
-            // ⭐ 处理 pong
-            if (data && data.type === 'pong') {
-                this.lastPongTime = data.t || Date.now();
-                return; // ping 不再往业务层抛
+            // ✅ 第一次收到任何合法消息，才算真正连上
+            if (!this.isConnected) {
+                this._markConnected()
             }
 
-            // 业务消息
-            if (typeof this.onMessageCallback === 'function') {
-                this.onMessageCallback(data);
-            } else {
-                console.log('socket message', data);
+            // 心跳 pong
+            if (data?.type === 'pong') {
+                this.lastPongTime = Date.now()
+                return
             }
 
+            this.onMessageCallback?.(data)
+        })
 
-        });
+        socketTask.onClose(res => {
+            console.warn('[WS] socket close', res)
+            this._handleAbnormalClose(res)
+        })
 
-        uni.onSocketClose((res) => {
-            console.warn('WebSocket close', res);
-            this.isConnected = false;
-            this._stopHeartbeat();
-            if (typeof this.onCloseCallback === 'function') this.onCloseCallback(res);
-            this.reconnect();
-        });
+        socketTask.onError(err => {
+            console.warn('[WS] socket error', err)
+            this._handleAbnormalClose()
+        })
     }
 
-    // 发送消息（会在未连接时入队）
+    /* ================== 发送 ================== */
+
     send(data) {
-        const payload = typeof data === 'string' ? data : JSON.stringify(data);
-        if (this.isConnected) {
-            uni.sendSocketMessage({
+        const payload = typeof data === 'string'
+            ? data
+            : JSON.stringify(data)
+
+        if (this.isConnected || socketTask) {
+            socketTask.send({
                 data: payload,
-                success: () => { /* 可加回调 */ },
-                fail: (err) => {
-                    console.error('sendSocketMessage fail', err);
-                    // 如果发送失败可以重试或入队
-                    this.messageQueue.push(payload);
+                fail: () => {
+                    this.messageQueue.push(payload)
                 }
-            });
+            })
         } else {
-            this.messageQueue.push(payload);
+            this.messageQueue.push(payload)
         }
     }
 
-    // 清空并发送队列
-    _flushQueue() {
-        while (this.messageQueue.length && this.isConnected) {
-            const msg = this.messageQueue.shift();
-            this.send(msg);
+    /* ================== 关闭 ================== */
+
+    close(reason = 'manual close') {
+        this.manualClose = true
+        this._stopHeartbeat()
+
+        // 🔥 关键：只有真正连上过，才允许 closeSocket
+        if (socketTask && this.isConnected) {
+            socketTask.onClose({
+                code: 1000,
+                reason
+            })
+        }
+
+        this._resetState()
+    }
+
+    /* ================== 内部逻辑 ================== */
+
+    _markConnected() {
+        this.isConnected = true
+        this.lastPongTime = Date.now()
+        console.log('[WS] connected')
+
+        this._flushQueue()
+        this._startHeartbeat()
+        this.onOpenCallback?.()
+    }
+
+    _handleAbnormalClose(res) {
+        this._stopHeartbeat()
+
+        const wasManual = this.manualClose
+        this._resetState()
+
+        this.onCloseCallback?.(res)
+
+        // ✅ 非人为关闭才重连
+        if (!wasManual) {
+            this._safeReconnect()
         }
     }
 
-    // 关闭
-    close() {
-        this._stopHeartbeat();
-        if (socketTask) {
-            uni.closeSocket({
-                success: () => {
-                    console.log('closeSocket success');
-                }
-            });
-        }
-        socketTask = null;
-        this.isConnected = false;
-    }
+    _safeReconnect() {
+        if (lockReconnect) return
+        lockReconnect = true
 
-    // 重连（带锁，避免大量并发重连）
-    reconnect() {
-        if (lockReconnect) return;
-        lockReconnect = true;
-        this._stopHeartbeat();
-        clearTimeout(reconnectTimer);
+        clearTimeout(reconnectTimer)
         reconnectTimer = setTimeout(() => {
-            console.log('WebSocket reconnecting...');
-            socketTask = null;
-            this.isConnected = false;
-            this.connect();
-            lockReconnect = false;
-        }, this.reconnectDelay);
+            console.log('[WS] reconnecting...')
+            lockReconnect = false
+            this.connect()
+        }, RECONNECT_DELAY)
     }
 
-    // 心跳
     _startHeartbeat() {
-        this._stopHeartbeat();
+        this._stopHeartbeat()
         heartbeatTimer = setInterval(() => {
-            if (!this.isConnected) return;
+            if (!this.isConnected || !socketTask) return
 
-            // 超过 30 秒没收到 pong，主动断开重连
-            if (Date.now() - this.lastPongTime > 30000) {
-                console.warn('heartbeat timeout, reconnect');
-                this.close();
-                this.reconnect();
-                return;
+            if (Date.now() - this.lastPongTime > HEARTBEAT_TIMEOUT) {
+                console.warn('[WS] heartbeat timeout')
+                // ⚠️ 异常态：不要 closeSocket
+                this._handleAbnormalClose()
+                return
             }
 
-            uni.sendSocketMessage({
+            socketTask.send({
                 data: JSON.stringify({ type: 'ping', t: Date.now() })
-            });
-        }, this.heartbeatInterval);
+            })
+        }, HEARTBEAT_INTERVAL)
     }
-
 
     _stopHeartbeat() {
         if (heartbeatTimer) {
-            clearInterval(heartbeatTimer);
-            heartbeatTimer = null;
+            clearInterval(heartbeatTimer)
+            heartbeatTimer = null
         }
     }
-}
 
-
-function buildWSUrl(url, param = {}) {
-    if (!param || Object.keys(param).length === 0) {
-        return url
+    _flushQueue() {
+        while (this.messageQueue.length && this.isConnected) {
+            if (!socketTask) return
+            this.socketTask.send({ data: this.messageQueue.shift() })
+        }
     }
 
-    const query = Object.keys(param)
-        .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(param[key])}`)
-        .join('&')
-
-    return url.includes('?')
-        ? `${url}&${query}`
-        : `${url}?${query}`
+    _resetState() {
+        socketTask = null
+        this.isOpen = false
+        this.isConnected = false
+        this.manualClose = false
+    }
 }
 
-const socketManager = new SocketManager();
-export default socketManager;
+/* ================== 工具 ================== */
+
+function buildWSUrl(url, param = {}) {
+    const keys = Object.keys(param || {})
+    if (!keys.length) return url
+
+    const query = keys
+        .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(param[k])}`)
+        .join('&')
+
+    return url.includes('?') ? `${url}&${query}` : `${url}?${query}`
+}
+
+export default new SocketManager()

@@ -1,48 +1,27 @@
 <template>
     <view class="home_page">
+
         <view class="flex between center search_container">
-            <view class="search_bar flex center">
-                <!-- 左侧搜索图标 -->
-                <!-- <image class="search_icon" src="/images/search.png" mode="widthFix" /> -->
+            <view class="search_bar flex center between ">
                 <!-- 输入框 -->
                 <input class="search_input" placeholder="请输入内容" />
+                <!-- 搜索图标 -->
+                <image class="search_icon" src="/static/icon/search.png" mode="widthFix" />
             </view>
             <!-- 城市选择器 -->
-            <div class="address">
+            <view class="address">
                 <view>
                     <CityPicker v-model="city"> </CityPicker>
                 </view>
-            </div>
-
-
-            <!-- <div v-if="showPicker" class="picker-overlay" @click.self="showPicker = false">
-                <div class="picker-box">
-                    <div class="picker-header">
-                        <button @click="cancelPicker">取消</button>
-                        <button @click="confirmPicker">确定</button>
-                    </div>
-                    <div class="picker-body flex">
-                
-                        <ul class="picker-column">
-                            <li v-for="(prov, i) in provinces" :key="prov" :class="{ active: i === provinceIndex }"
-                                @click="provinceIndex = i; updateCities()">{{ prov }}</li>
-                        </ul>
-           
-                        <ul class="picker-column">
-                            <li v-for="(city, i) in cities" :key="city" :class="{ active: i === cityIndex }"
-                                @click="cityIndex = i">{{ city }}</li>
-                        </ul>
-                    </div>
-                </div>
-            </div> -->
-
+            </view>
         </view>
+
         <view class="chat-page">
             <!-- 聊天消息列表 -->
             <view v-for="(item, idx) in chatList" :key="idx" class="chat-item">
                 <!-- 时间分隔符 -->
                 <template v-if="item.type === 'time'">
-                    <view class="time-divider">{{ item.content }}</view>
+                    <view class="time-viewider">{{ item.content }}</view>
                 </template>
 
                 <!-- 聊天内容项 -->
@@ -51,11 +30,11 @@
                         <!-- 头像 -->
                         <img :src="item.avatar" class="avatar" alt="头像" />
 
-                        <view class="msg-content-wrap">
+                        <view class="flex flex-col msg-content-wrap">
                             <!-- 用户名+地区+时间 -->
                             <view v-if="!item.isRight" class="user-info">
                                 <span class="username">{{ item.username }}</span>
-                                <span class="area">({{ item.area }})</span>
+                                <span class="area">{{ item.area ? `(${item.area})` : "" }}</span>
                                 <span class="time">{{ item.time }}</span>
                             </view>
                             <span v-else class="time">{{ item.time }}</span>
@@ -63,18 +42,23 @@
                             <!-- 文字内容 -->
                             <view :style="item.bgStyle" class="msg-text">
                                 {{ item.content }}
-                                <!-- 图片 -->
-                                <view v-if="item.imgCount" class="img-group grid-3x2">
-                                    <view class="img-item" v-for="i in item.imgCount" :key="i">
-                                        <img :src="item.avatar" class="msg-img" />
+
+                                <!-- 媒体混合区 -->
+                                <view v-if="item.mediaList && item.mediaList.length" class="media-group grid-3x2">
+                                    <view class="media-item" v-for="(m, index) in item.mediaList" :key="index">
+                                        <!-- 图片 -->
+                                        <image v-if="m.type === 'image'" :src="m.url" mode="aspectFill" class="msg-img"
+                                            @click="previewImage(item.mediaList, index)" />
+
+
+                                        <!-- 视频 -->
+                                        <video v-else-if="m.type === 'video'" :src="m.url" controls playsinline
+                                            class="msg-video"> </video>
+
                                     </view>
                                 </view>
-
-                                <!-- 视频 -->
-                                <view v-if="item.video" class="video-wrap">
-                                    <video :src="item.video" controls playsinline></video>
-                                </view>
                             </view>
+
                         </view>
                     </view>
                 </template>
@@ -84,117 +68,144 @@
         <view class="bottom-bar">
             <button class="btn" @tap="showPopup = true">发布我的需求</button>
         </view>
-        <BasePopup v-model="showPopup" title="我的需求" height="60%">
+        <BasePopup v-model="showPopup" title="发布需求" height="60%">
             <view>
-                <view class="popup-item" v-for="i in 5" :key="i">弹窗内容 {{ i }}</view>
+                <!-- Picker -->
+                <view class="line-input align-center">
+                    <view class="label ">分类</view>
+                    <picker mode="selector" :range="options" @change="onPickerChange" class="picker-input">
+                        <view class="picker-inner">{{ selectedOption }}</view>
+                    </picker>
+                </view>
+                <view class="line-input">
+                    <view class="label">发送到</view>
+
+                    <!-- 显示已选择城市标签 -->
+                    <view class="tags">
+                        <view v-for="(city, index) in selectedCities" :key="city" class="tag">
+                            {{ city }}
+                            <text class="tag-delete" @click="removeCity(index)">×</text>
+                        </view>
+
+                        <!-- 选择城市按钮，未满5个才显示 -->
+                        <picker v-if="selectedCities.length < 5" mode="selector" :range="availableCities"
+                            @change="onCitySelect" class="picker-input">
+                            <view class="picker-inner">选择城市</view>
+                        </picker>
+                    </view>
+                </view>
+
+                <!-- Textarea -->
+                <view class="line-input">
+                    <view class="label">内容</view>
+                    <textarea class="textarea" placeholder="请输入内容（200字以内）" maxlength="200" v-model="value"></textarea>
+                </view>
+
+            </view>
+            <MediaUploader :max="3" @change="onChange" />
+            <!-- 确认 / 取消 按钮 -->
+            <view class="button-row flex">
+                <button class="confirm-btn" @click="confirmSelection">确认</button>
             </view>
         </BasePopup>
     </view>
 </template>
 
 <script setup>
-import socketManager from '../../utils/wsManager';
-import { onMounted, onBeforeUnmount, ref } from 'vue'
-import BasePopup from '../../components/BasePopup/BasePopup.vue'
+import socketManager from '@/utils/wsManager';
+import { onMounted, onBeforeUnmount, computed, ref } from 'vue'
+import BasePopup from '@/components/BasePopup/BasePopup.vue'
+import MediaUploader from '@/components/MediaUploader/MediaUploader.vue'
 import CityPicker from '@/components/CityPicker'
-
-
 const showPopup = ref(false)
 const city = ref("")
 
-// 示例省市数据
-const rawData = [
-    { name: "天津市", children: [] },
-    { name: "河北省", children: ["石家庄市", "唐山市", "秦皇岛市", "邯郸市"] },
-    { name: "广东省", children: ["茂名", "广州", "深圳"] }
-]
 
+// 确认选择
+const confirmSelection = () => {
+    // 这里可以执行提交逻辑，比如打印或者发请求
+    console.log('已选择城市：', selectedCities.value.join(', '))
+    // 可以关闭弹窗或提示成功
+    uni.showToast({
+        title: '已确认',
+        icon: 'success'
+    })
+}
 // 搜索框值
 const searchValue = ref('')
-
-// 显示选中城市
-const selectedCity = ref('茂名')
-
-// 控制选择器显示
-const showPicker = ref(false)
-
-// 省市数组
-const provinces = ref([])
-const cities = ref([])
-
-// 当前选中索引
-const provinceIndex = ref(0)
-const cityIndex = ref(0)
-
-onMounted(() => {
-    provinces.value = rawData.map(p => p.name)
-    const firstCities = rawData[0].children.length ? rawData[0].children : [rawData[0].name]
-    cities.value = firstCities
-    selectedCity.value = firstCities[0]
-})
-
-// 更新城市列表
-function updateCities() {
-    const citiesList = rawData[provinceIndex.value].children.length ? rawData[provinceIndex.value].children : [rawData[provinceIndex.value].name]
-    cities.value = citiesList
-    cityIndex.value = 0
+const onChange = (list) => {
+    console.log('当前选择文件', list)
+    // list: [{url, type:image|video}]
 }
 
-// 点击取消
-function cancelPicker() {
-    showPicker.value = false
-}
+const options = ['工商财务', '执照收转', '地址托管', '疑难业务', '资质办证', '金融牌照', '其他']
+const selectedOption = ref(options[0])
 
-// 点击确定
-function confirmPicker() {
-    selectedCity.value = cities.value[cityIndex.value]
-    showPicker.value = false
+const onPickerChange = (e) => {
+    selectedOption.value = options[e.detail.value]
 }
 
 
-// 聊天数据（可根据实际需求替换头像URL）
-const chatList = ref([
-    {
-        type: 'msg',
-        avatar: "data:image/jpeg;base64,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",
-        username: '刘总',
-        area: '广东 茂名',
-        time: '20:19',
-        content: '代账\n南京市公司注册的，需要一个，价高勿扰。+v联系\n南京市公司注册的，需要一个，价高勿扰。+v联系\n南京市公司注册的，需要一个，价高勿扰。+v联系',
-        bgStyle: '',
-        imgCount: 6,
-        isRight: false
-    },
-    {
-        type: 'time',
-        content: '11月20日'
-    },
-    {
-        type: 'msg',
-        avatar: "data:image/jpeg;base64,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",
-        username: '刘总',
-        time: '20:19',
-        content: '代账\n南京市公司注册的，需要一个，价高勿扰。+v联系\n南京市公司注册的，需要一个，价高勿扰。+v联系',
-        bgStyle: 'background: #00ff0033;', // 绿色背景
-        imgCount: 4,
-        isRight: true
+
+// 所有城市
+const cities = [['北京', '上海', '广州', '深圳', '杭州', '南京', '重庆', '成都'], ["1121"]]
+
+// 已选择城市列表
+const selectedCities = ref([])
+
+// 可选择的城市（排除已选择的）
+const availableCities = computed(() =>
+    // cities.filter(city => !selectedCities.value.includes(city))
+    cities
+)
+
+// 选择城市
+const onCitySelect = (e) => {
+    const city = availableCities.value[e.detail.value]
+    if (city && selectedCities.value.length < 5) {
+        selectedCities.value.push(city)
     }
-])
+}
+
+// 删除已选择城市
+const removeCity = (index) => {
+    selectedCities.value.splice(index, 1)
+}
+
+// 聊天数据
+const chatList = ref([])
+
+/* 图片预览 */
+const previewImage = (list, index) => {
+    const imgs = list
+        .filter(i => i.type === 'image')
+        .map(i => i.url)
+
+    // 当前点击的是第几个图片
+    const current = imgs.indexOf(list[index].url)
+
+    uni.previewImage({
+        urls: imgs,
+        current: imgs[current]
+    })
+}
 
 onMounted(() => {
-    // const url = `ws://127.0.0.1:8000/ws/chat?username=this.usernam`
-    // 条件编译：仅在微信小程序端使用这个 ws 地址（可做跨端判断）
-    // 注意：微信小程序必须在小程序后台加 wss 域名
-    // url 中可带 token： wss://example.com/ws?token=xxx
 
     socketManager.init({
-        param: { "username": "刘小", city: "茂名" },
+        param: { "user_id": "刘小", city: "茂名" },
         onOpen: (res) => {
             console.log('socket opened', res);
         },
         onMessage: (msg) => {
             // msg.data 字符串或 Buffer
-            console.log('receive message', msg.data);
+            console.log('receive message', msg);
+            // chatList.value = msg.data
+            if (msg.type == "join") {
+                chatList.value = msg.data
+            } else if (msg.type == "new_info") {
+                chatList.value.unshift(msg.data)
+            }
         },
         onClose: (res) => {
             console.log('socket closed', res);
@@ -219,9 +230,9 @@ onMounted(() => {
         padding: 0rpx 20rpx;
 
         .search_bar {
-            flex: 9; 
+            flex: 9;
             height: 80rpx;
-            padding-left: 10rpx;
+            // margin: 0 20rpx;
             background-color: #fff;
             border-radius: 110rpx; // 圆角，可以根据需要调整
 
@@ -247,8 +258,6 @@ onMounted(() => {
             text-align: right;
         }
     }
-
-
 
     .bottom-bar {
         height: 100rpx;
@@ -280,67 +289,66 @@ onMounted(() => {
         /* 占满剩余空间 */
         padding: 15px;
         border-radius: 8px;
+
+        /* 时间分隔符 */
+        .time-viewider {
+            text-align: center;
+            font-size: 12px;
+            color: #999;
+            margin: 10px 0;
+        }
+
+        .chat-item {
+            margin-bottom: 12px;
+        }
+
+        /* 消息容器 */
+        .msg-box {
+            display: flex;
+            gap: 8px;
+            align-items: flex-start;
+        }
+
+        .right-msg {
+            flex-direction: row-reverse;
+        }
+
+        /* 头像 */
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 4px;
+            object-fit: cover;
+        }
+
+        /* 消息内容容器 */
+        .msg-content-wrap {
+            max-width: 80%;
+            flex: 1;
+        }
+
+        /* 用户信息+时间 */
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+
+        .username {
+            font-weight: 500;
+        }
+
+        .area {
+            color: #666;
+        }
+
+        .time {
+            font-size: 12px;
+            color: #999;
+        }
     }
-}
-
-
-
-.chat-item {
-    margin-bottom: 12px;
-}
-
-/* 时间分隔符 */
-.time-divider {
-    text-align: center;
-    font-size: 12px;
-    color: #999;
-    margin: 10px 0;
-}
-
-/* 消息容器 */
-.msg-box {
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
-}
-
-.right-msg {
-    flex-direction: row-reverse;
-}
-
-/* 头像 */
-.avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 4px;
-    object-fit: cover;
-}
-
-/* 消息内容容器 */
-.msg-content-wrap {
-    max-width: 80%;
-}
-
-/* 用户信息+时间 */
-.user-info {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 12px;
-    margin-bottom: 4px;
-}
-
-.username {
-    font-weight: 500;
-}
-
-.area {
-    color: #666;
-}
-
-.time {
-    font-size: 12px;
-    color: #999;
 }
 
 .right-msg .time {
@@ -390,18 +398,112 @@ onMounted(() => {
     }
 }
 
-
-.video-wrap {
-    margin-top: 8px;
-    width: 100%;
-    border-radius: 8px;
-    overflow: hidden;
+.media-group {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 10rpx;
 }
 
-.video-wrap video {
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    background: #000;
+.media-item {
+    width: 30%;
+    margin: 1%;
+
+    .msg-img,
+    .msg-video {
+        // position: absolute;
+        // inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        width: 100%;
+        height: 200rpx;
+        border-radius: 8rpx;
+        // object-fit: cover;
+    }
+}
+
+.line-input {
+    display: flex;
+    padding: 10px;
+    border-bottom: 1px solid #ccc;
+
+    .label {
+        width: 60px;
+        /* 标签统一宽度 */
+        font-size: 16px;
+        color: #333;
+    }
+
+    /* picker 样式 */
+    .picker-input {
+        flex: 1;
+        height: 32px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        justify-content: center;
+        padding: 0 8px;
+    }
+
+    .picker-inner {
+        font-size: 16px;
+        line-height: 32px;
+        color: #333;
+    }
+
+    /* textarea 样式 */
+    .textarea {
+        flex: 1;
+        min-height: 100px;
+        padding: 8px;
+        font-size: 16px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        resize: none;
+        line-height: 1.5;
+    }
+
+    /* 标签容器 */
+    .tags {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        flex: 1;
+
+        /* 单个城市标签 */
+        .tag {
+            display: flex;
+            align-items: center;
+            background-color: #e0f0ff;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 14px;
+        }
+
+        /* 标签删除按钮 */
+        .tag-delete {
+            margin-left: 5px;
+            color: #f33;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    }
+
+}
+
+/* 按钮行 */
+.button-row {
+    justify-content: flex-end;
+    padding: 15px 10px;
+    gap: 10px;
+
+    .confirm-btn {
+        background-color: #007aff;
+        color: #fff;
+        border: none;
+        padding: 6px 90px;
+        border-radius: 4px;
+        font-size: 16px;
+    }
 }
 </style>

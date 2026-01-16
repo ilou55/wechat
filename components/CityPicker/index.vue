@@ -1,48 +1,31 @@
 <template>
     <view class="city-picker-wrapper">
-        <!-- 显示选中的城市 -->
-        <view class="address" v-if="selectedCity && selectedCity !== '全部'" @click="showPopup = true">
-            {{ selectedCity ? selectedCity.slice(0, 2) : '' }}
-        </view>
 
-        <view class="address" @click="showPopup = true" v-else>
-            <image class="address_icon" src="/static/icon/globe.png" mode="widthFix" />
-        </view>
 
-        <!-- 半平弹出 -->
-        <BasePopup v-model="showPopup" title="选择城市" height="50%">
-            <view class="picker-body flex">
-                <!-- 省列表 -->
-                <view class="picker-column">
-                    <view v-for="(prov, i) in provinces" :key="prov.name" :class="{ 'active': i === provinceIndex }"
-                        @click="selectProvince(i)">
-                        {{ prov.name }}
-                    </view>
-                </view>
-
-                <!-- 市列表 -->
-                <view class="picker-column">
-                    <view v-for="(city, i) in cities" :key="city" :class="{ 'active': i === cityIndex }"
-                        @click="selectCity(i)">
-                        {{ city }}
-                    </view>
-                </view>
+        <picker mode="multiSelector" :range="multiArray" :value="multiIndex" @change="bindMultiPickerChange"
+            @columnchange="bindMultiPickerColumnChange">
+            <!-- <view>{{ selectedCity  || '请选择省市' }}</view> -->
+            <!-- 显示选中的城市 -->
+            <view class="address" v-if="selectedCity && selectedCity !== '全部'">
+                {{ selectedCity ? selectedCity.slice(0, 2) : '' }}
             </view>
 
-            <!-- 底部操作按钮 -->
-            <view class="picker-footer flex">
-                <button class="btn-cancel flex" @click="cancel">取消</button>
-                <button class="btn-confirm flex" @click="confirm">确定</button>
+            <view class="address" v-else>
+                <image class="address_icon" src="/static/icon/globe.png" mode="widthFix" />
             </view>
-        </BasePopup>
+        </picker>
+
     </view>
 </template>
 
 <script setup>
 import { ref, toRefs, reactive, onMounted, watch } from 'vue'
-import BasePopup from "../BasePopup/BasePopup.vue"
 import provinceData from "@/common/province_city.json"
 
+const cityData = ref([])// 省市数据
+const multiIndex = ref([0, 0])  // picker选择索引
+const selectedCity = ref("")     // 最终选中的省市
+const multiArray = ref([[], []])
 // props
 const props = defineProps({
     modelValue: {
@@ -54,21 +37,6 @@ const { modelValue } = toRefs(props)
 
 const emit = defineEmits(['update:modelValue'])
 
-// 弹出控制
-const showPopup = ref(false)
-
-// 省市区数组
-const provinces = ref([])
-const cities = ref([])
-
-// 当前选中索引
-const provinceIndex = ref(0)
-const cityIndex = ref(0)
-const areaIndex = ref(0)
-
-// 当前选中的城市名称
-const selectedCity = ref('')
-
 // 监听 props 更新
 watch(() => modelValue, (val) => {
     selectedCity.value = val
@@ -76,41 +44,32 @@ watch(() => modelValue, (val) => {
 
 // 初始化数据
 onMounted(() => {
-    provinces.value = provinceData
-    updateCities()
-    selectedCity.value = modelValue.value || "全部"
+    cityData.value = provinceData
+    multiArray.value[0] = cityData.value.map(item => item.name);
+    multiArray.value[1] = cityData.value[0].children.length > 0 ? cityData.value[0].children : [cityData.value[0].name] // 默认第一省的城市
 })
 
-// 选择省
-function selectProvince(i) {
-    provinceIndex.value = i
-    cityIndex.value = 0
-    areaIndex.value = 0
-    updateCities()
+// 选择完成
+const bindMultiPickerChange = (e) => {
+    const [provinceIndex, cityIndex] = e.detail.value;
+    const province = multiArray.value[0][provinceIndex];
+    const city = multiArray.value[1][cityIndex];
+    selectedCity.value = `${province} - ${city}`;
+    multiIndex.value = [provinceIndex, cityIndex];
 }
 
-// 选择市
-function selectCity(i) {
-    cityIndex.value = i
-}
+// 列滚动时触发（更新城市列）
+const bindMultiPickerColumnChange = (e) => {
+    const column = e.detail.column;
+    const value = e.detail.value;
 
-// 更新市列表
-function updateCities() {
-    const prov = provinces.value[provinceIndex.value]
-    cities.value = prov.children && prov.children.length ? prov.children : [prov.name]
-}
-
-// 取消选择
-function cancel() {
-    showPopup.value = false
-}
-
-// 确定选择
-function confirm() {
-    const cityName = cities.value[cityIndex.value]
-    selectedCity.value = cityName
-    showPopup.value = false
-    emit('update:modelValue', cityName)
+    if (column === 0) { // 省变化
+        multiArray.value[1] = cityData.value[value].children.length > 0 ? cityData.value[value].children : [cityData.value[value].name];
+        multiIndex.value[0] = value;
+        multiIndex.value[1] = 0; // 城市重置为第一个
+    } else if (column === 1) {
+        multiIndex.value[1] = value;
+    }
 }
 </script>
 
@@ -126,7 +85,7 @@ function confirm() {
 }
 
 .address {
-    width: 120rpx;
+    width: 100%;
     height: 40rpx;
     line-height: 40rpx;
     text-align: center;
