@@ -10,9 +10,7 @@
             </view>
             <!-- 城市选择器 -->
             <view class="address">
-                <view>
-                    <CityPicker v-model="city"> </CityPicker>
-                </view>
+                <CityPicker v-model="city"> </CityPicker>
             </view>
         </view>
 
@@ -81,24 +79,25 @@
                     <view class="label">发送到</view>
 
                     <!-- 显示已选择城市标签 -->
-                    <view class="tags">
-                        <view v-for="(city, index) in selectedCities" :key="city" class="tag">
-                            {{ city }}
-                            <text class="tag-delete" @click="removeCity(index)">×</text>
+                    <CityPicker v-model="send_city">
+                        <view class="tags">
+                            <view v-for="(city, index) in selectedCities" :key="city" class="tag">
+                                {{ city }}
+                                <text class="tag-delete" @click.stop="removeCity(index)">×</text>
+                            </view>
+                            <!-- 选择城市按钮，未满5个才显示 -->
+                            <view v-if="selectedCities.length < 5" class="picker-input">
+                                <view class="picker-inner">选择城市</view>
+                            </view>
                         </view>
+                    </CityPicker>
 
-                        <!-- 选择城市按钮，未满5个才显示 -->
-                        <picker v-if="selectedCities.length < 5" mode="selector" :range="availableCities"
-                            @change="onCitySelect" class="picker-input">
-                            <view class="picker-inner">选择城市</view>
-                        </picker>
-                    </view>
                 </view>
 
                 <!-- Textarea -->
                 <view class="line-input">
                     <view class="label">内容</view>
-                    <textarea class="textarea" placeholder="请输入内容（200字以内）" maxlength="200" v-model="value"></textarea>
+                    <textarea class="textarea" placeholder="请输入内容（500字以内）" maxlength="500" v-model="value"></textarea>
                 </view>
 
             </view>
@@ -113,13 +112,39 @@
 
 <script setup>
 import socketManager from '@/utils/wsManager';
-import { onMounted, onBeforeUnmount, computed, ref } from 'vue'
+import { onMounted, onBeforeUnmount, computed, ref, watch } from 'vue'
 import BasePopup from '@/components/BasePopup/BasePopup.vue'
 import MediaUploader from '@/components/MediaUploader/MediaUploader.vue'
 import CityPicker from '@/components/CityPicker'
+
 const showPopup = ref(false)
 const city = ref("")
 
+const send_city = ref("")
+// 监听变化
+watch(send_city, (newVal, oldVal) => {
+    console.log('城市变化了:', newVal)
+    if (selectedCities.value.length >= 5) {
+        uni.showToast({
+            title: '最多选择5个城市',
+            icon: 'none',
+            duration: 1500
+        })
+        return  // 阻止继续添加
+    }
+    if (selectedCities.value.includes(newVal)) {
+        uni.showToast({
+            title: '该城市已选择过',
+            icon: 'none',   // none 表示纯文字
+            duration: 1500
+        })
+        return
+    }
+
+    if (newVal && !selectedCities.value.includes(newVal)) {
+        selectedCities.value.push(newVal)
+    }
+})
 
 // 确认选择
 const confirmSelection = () => {
@@ -145,27 +170,8 @@ const onPickerChange = (e) => {
     selectedOption.value = options[e.detail.value]
 }
 
-
-
-// 所有城市
-const cities = [['北京', '上海', '广州', '深圳', '杭州', '南京', '重庆', '成都'], ["1121"]]
-
 // 已选择城市列表
 const selectedCities = ref([])
-
-// 可选择的城市（排除已选择的）
-const availableCities = computed(() =>
-    // cities.filter(city => !selectedCities.value.includes(city))
-    cities
-)
-
-// 选择城市
-const onCitySelect = (e) => {
-    const city = availableCities.value[e.detail.value]
-    if (city && selectedCities.value.length < 5) {
-        selectedCities.value.push(city)
-    }
-}
 
 // 删除已选择城市
 const removeCity = (index) => {
@@ -191,7 +197,7 @@ const previewImage = (list, index) => {
 }
 
 onMounted(() => {
-
+    // login()
     socketManager.init({
         param: { "user_id": "刘小", city: "茂名" },
         onOpen: (res) => {

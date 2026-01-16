@@ -1,5 +1,5 @@
 <script>
-
+import { login } from "@/api/login"
 
 export default {
 	onLaunch: function () {
@@ -42,7 +42,7 @@ export default {
 				})
 			}
 		})
-
+		login("", "")
 	},
 	onHide: function () {
 		console.log('App Hide')

@@ -1,18 +1,17 @@
 <template>
     <view class="city-picker-wrapper">
 
-
         <picker mode="multiSelector" :range="multiArray" :value="multiIndex" @change="bindMultiPickerChange"
             @columnchange="bindMultiPickerColumnChange">
-            <!-- <view>{{ selectedCity  || '请选择省市' }}</view> -->
             <!-- 显示选中的城市 -->
-            <view class="address" v-if="selectedCity && selectedCity !== '全部'">
-                {{ selectedCity ? selectedCity.slice(0, 2) : '' }}
-            </view>
-
-            <view class="address" v-else>
-                <image class="address_icon" src="/static/icon/globe.png" mode="widthFix" />
-            </view>
+            <slot>
+                <view class="address" v-if="selectedCity && selectedCity !== '全部'">
+                    {{ selectedCity ? selectedCity.slice(0, 2) : '' }}
+                </view>
+                <view class="address" v-else>
+                    <image class="address_icon" src="/static/icon/globe.png" mode="widthFix" />
+                </view>
+            </slot>
         </picker>
 
     </view>
@@ -56,6 +55,8 @@ const bindMultiPickerChange = (e) => {
     const city = multiArray.value[1][cityIndex];
     selectedCity.value = `${province} - ${city}`;
     multiIndex.value = [provinceIndex, cityIndex];
+    // 通知父组件更新 v-model
+    emit('update:modelValue', selectedCity.value);
 }
 
 // 列滚动时触发（更新城市列）

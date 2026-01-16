@@ -17,9 +17,12 @@
                 <view class="nameandphone">
                     <input class="nickname" type="text" :value="userinfo.nickName" placeholder="点击输入昵称"
                         placeholder-style="color:#FFF;" @blur="chnickname" @confirm="chnickname" />
-                    <view :class="userinfo.phoneNumber === '' ? 'showphone' : 'showphoness'" @click="showgetphone">
-                        {{ userinfo.phoneNumber === '' ? '绑定手机号' : userinfo.phoneNumber }}
-                    </view>
+                    <button class="phone-btn flex align-center"
+                        :class="userinfo.phoneNumber ? 'showphoness' : 'showphone'" open-type="getPhoneNumber"
+                        @getphonenumber="getPhone">
+                        {{ userinfo.phoneNumber ? userinfo.phoneNumber : '绑定手机号' }}
+                    </button>
+
                 </view>
 
                 <!-- 右侧按钮 -->
@@ -105,7 +108,6 @@
                     </text>
                 </view>
             </view>
-
         </view>
 
 
@@ -200,7 +202,7 @@ import { navigateTo } from "@/utils/route"
 const userinfo = ref({
     level: false,
     phoneNumber: "",
-    openid: "1",
+    openid: "",
     avatarUrl: "https://www.bing.com/th/id/OIP.qOVNXup8kQ0DZg7RTVN3ZwHaE8?w=276&h=211&c=8&rs=1&qlt=90&o=6&pid=3.1&rm=2"
 })
 const busslist = ref([])
@@ -277,6 +279,8 @@ const pagelist = ref([
         "showkefu": "true"
     }
 ])
+import { login } from "@/api/login"
+const isshow = ref(true)
 const lilist = ref([])
 
 onMounted(async () => {
@@ -302,82 +306,53 @@ const navurl = (e) => {
         const url = '../subpkg_one/' + pages + '/index' + '?openid=' + userinfo.value.openid + '&level=' + userinfo.value.level + '&stype=' + parameter
         navigateTo(url)
     }
-
-    //             uni.showLoading({ title: '读取用户权限...' })
-    //             var arg = {
-    //                 "openid": that.userinfo.openid,
-    //                 "stype": e.currentTarget.dataset.type,
-    //             }
-    //             new that.Request(that.Urls.m().getopenidadmin, arg).modepost()
-    //                 .then(res => {
-    //                     uni.hideLoading()
-    //                     if (res.msg == 'suc') {
-    //                         new that.Errdata(res.datatext, 800, 'success').errlist()
-    //                         if (e.currentTarget.dataset.type == 'checkxq') {
-    //                             var gotype = 'checkqz'
-    //                         } else if (e.currentTarget.dataset.type == 'checkres') {
-    //                             var gotype = 'checkmsg'
-    //                         } else {
-    //                             var gotype = e.currentTarget.dataset.type
-    //                         }
-    //                         var urls = '../../pages/' + gotype + '/' + gotype + '?openid=' + that.userinfo.openid + '&stype=' + e.currentTarget.dataset.stype + '&parameter=' + e.currentTarget.dataset.parameter
-    //                         setTimeout(function () {
-    //                             uni.navigateTo({
-    //                                 url: urls
-    //                             })
-    //                         }, 800)
-    //                     } else {
-    //                         new that.Errdata(res.datatext).errlist()
-    //                     }
-    //                 }).catch(err => {
-    //                     //console.log(err)
-    //                 })
-
 }
 
-const isshow = ref(true)
-const showgetphone = () => {
-    uni.login({
-        success(login) {
-            console.log(login)
-            // that.code = login.code
-            isshow.value = true
-        }
+// 获取手机号码
+const getPhone = (e) => {
+    if (!e.detail.encryptedData) {
+        uni.showToast({
+            title: '用户取消授权',
+            icon: 'none'
+        })
+        return
+    }
+
+    uni.showLoading({ title: '获取中...' })
+    login(e.detail.encryptedData, e.detail.iv).then((res) => {
+        uni.hideLoading()
+        userinfo.value.openid = res?.openid
+        userinfo.value.phoneNumber = res?.phoneNumber
+    }).catch(() => {
+        uni.hideLoading()
+        uni.showToast({
+            title: '获取失败',
+            icon: 'none'
+        })
     })
 }
+
 const cosgetavt = () => {
     isshow.value = false
 }
 
-
+// 修改名称
 const chnickname = (e) => {
-    console.log(e)
-    var that = this
-    if (e.detail.value == that.userinfo.nickName) {
-        return false
+    if (e.detail.value == userinfo.value.nickName) {
+        return
     } else if (e.detail.value == '') {
-        new that.Errdata('昵称不能为空', 1000, 'error').errlist()
-        return false
-    } else {
-        var arg = {
-            "nickName": e.detail.value,
-            "openid": that.userinfo.openid
-        }
-        new that.Request(that.Urls.m().upusername, arg).modepost()
-            .then(ree => {
-                if (ree.msg == 'suc') {
-                    that.userinfo.nickName = e.detail.value
-                    new that.Errdata('变更成功', 1000, 'success').errlist()
-                } else {
-                    new that.Errdata('变更失败', 1500, 'error').errlist()
-                }
-            }).catch(err => {
-                //console.log(err)
-            })
+        uni.showToast({
+            title: '昵称不能为空',
+            icon: 'none'
+        })
+        return
     }
+
+    userinfo.value.nickName = e.detail.value
+    // 后端保存
 }
 
-// 选择头像回调
+// 选择头像
 const onChooseAvatar = (e) => {
     console.log(e)
     // 小程序返回的临时头像地址
@@ -385,30 +360,13 @@ const onChooseAvatar = (e) => {
 
     // 👉 如果只是本地展示（最常见）
     userinfo.value.avatarUrl = tempAvatar
-    // var arg = {
-    //     "styles": 'avatar',
-    //     "openid": that.userinfo.openid
-    // }
-    // new that.Uploadfile(that.Urls.m().uploadfile, arg, e.detail.avatarUrl).uploadfile()
-    //     .then(res => {
-    //         console.log(res)
-    //         var ree = JSON.parse(res.data)
-    //         console.log(ree)
-    //         if (ree.msg == 'suc') {
-    //             that.userinfo.avatarUrl = ree.data
-    //             new that.Errdata(ree.datatext, 800, 'success').errlist()
-    //         } else {
-    //             new that.Errdata(ree.datatext, 800, 'error').errlist()
-    //         }
-    //     }).catch(err => {
+    // 后端保存图片
 
-    //     })
 }
 
 // export default {
 //     data() {
 //         return {
-
 //             code: '',
 //             isshow: false,
 //             adminlist: [],
@@ -560,8 +518,6 @@ const onChooseAvatar = (e) => {
 //                 url: urls
 //             })
 //         },
-
-
 //         showgetphone() {
 //             var that = this
 //             uni.login({
@@ -601,11 +557,8 @@ const onChooseAvatar = (e) => {
 //             } else if (e.detail.errMsg == "getPhoneNumber:fail user deny") {
 //                 new that.Errdata('拒绝了！', 1500, 'error').errlist()
 //             } else {
-
 //             }
 //         },
-
-
 // thisuserinfo(e) {
 //     this.userinfo = e
 // },
@@ -659,24 +612,36 @@ button::after {
     color: #fff;
     font-size: 16px;
     padding-left: 30rpx;
-}
 
-.nickname {
-    font-weight: bold;
-}
 
-.showphone {
-    height: 60rpx;
-    line-height: 60rpx;
-    text-align: center;
-    border: 1rpx solid #f1f1f1;
-    border-radius: 30rpx;
-    margin-top: 10rpx;
-    margin-right: 10rpx;
-}
+    .nickname {
+        font-weight: bold;
+    }
 
-.showphoness {
-    line-height: 60rpx;
+    .showphone {
+        height: 60rpx;
+        line-height: 60rpx;
+        text-align: center;
+        border: 1rpx solid #f1f1f1;
+        border-radius: 30rpx;
+        margin-top: 10rpx;
+        margin-right: 10rpx;
+        justify-content: center;
+        /* 水平居中 */
+    }
+
+    .phone-btn {
+        background: transparent;
+        padding: 0;
+        margin: 0;
+        color: #fff;
+        line-height: normal;
+    }
+
+    .showphoness {
+        line-height: 60rpx;
+    }
+
 }
 
 .leftavrt {
