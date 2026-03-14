@@ -37,6 +37,19 @@
 						"navigationBarTitleText": "",
 						"navigationBarBackgroundColor": "#f5f5dc"
 					}
+				},
+				{
+					"path": "myNeeds/index",
+					"style": {
+						"navigationBarTitleText": "",
+						"navigationBarBackgroundColor": "#f5f5dc"
+					}
+				},
+				{
+					"path": "wxChat/index",
+					"style": {
+						"navigationBarTitleText": "我的微信"
+					}
 				}
 			]
 		}

@@ -5,7 +5,8 @@
                 <!-- 左侧头像 + VIP -->
                 <view class="leftavrt">
                     <button class="avatar-wrapper" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
-                        <image class="avatarimage" :src="userinfo.avatarUrl" mode="aspectFill"></image>
+                        <image class="avatarimage" :src="userinfo.avatar || 'https://i.pravatar.cc/100'"
+                            mode="aspectFill"></image>
                     </button>
                     <image class="vip" :src="userinfo.level === true
                         ? 'https://www.qishunyi.com/upload/image/vip.png'
@@ -15,14 +16,12 @@
 
                 <!-- 中间昵称 + 手机 -->
                 <view class="nameandphone">
-                    <input class="nickname" type="text" :value="userinfo.nickName" placeholder="点击输入昵称"
+                    <input class="nickname" type="text" :value="userinfo.nickname" placeholder="点击输入昵称"
                         placeholder-style="color:#FFF;" @blur="chnickname" @confirm="chnickname" />
-                    <button class="phone-btn flex align-center"
-                        :class="userinfo.phoneNumber ? 'showphoness' : 'showphone'" open-type="getPhoneNumber"
-                        @getphonenumber="getPhone">
-                        {{ userinfo.phoneNumber ? userinfo.phoneNumber : '绑定手机号' }}
+                    <button class="phone-btn flex align-center" :class="userinfo.phone ? 'showphoness' : 'showphone'"
+                        open-type="getPhoneNumber" @getphonenumber="getPhone">
+                        {{ userinfo.phone ? userinfo.phone : '绑定手机号' }}
                     </button>
-
                 </view>
 
                 <!-- 右侧按钮 -->
@@ -39,16 +38,14 @@
             </view>
         </view>
 
-        <view class="usernavlist" v-if="lilist.length > 0">
+        <!-- <view class="usernavlist" v-if="lilist.length > 0">
             <view class="orderlist">
-                <!-- 顶部标题 -->
                 <view class="usernavtop" @click="navurl" data-type="order" data-stype="usernav" data-parameter="all">
                     <view class="row between center">
                         <text class="nav-title">订单快捷通道</text>
                         <text class="arrow">›</text>
                     </view>
                 </view>
-                <!-- 导航列表 -->
                 <view class="row between">
                     <view class="busul flex-col center" v-for="(item, index) in lilist" :key="index" @click="navurl"
                         :data-type="item.pages" :data-stype="item.stype" :data-parameter="item.parameter"
@@ -65,74 +62,15 @@
                     </view>
                 </view>
             </view>
+        </view> -->
+
+        <!-- 强制列表模式 -->
+        <view v-if="busslist.length > 0">
+            <BussList :busslist="busslist" mode="auto" />
         </view>
 
-
-        <view class="busslist" v-if="busslist.length > 0">
-            <!-- 列表模式 -->
-            <block v-for="(item, index) in busslist" :key="index"
-                v-if="busslist.length != 9 && busslist.length % 3 != 0">
-                <view class="busul line" @click="navurl" :data-type="item.pages" :data-stype="item.stype"
-                    :data-parameter="item.parameter" :data-phone="userinfo.phoneNumber"
-                    :style="index !== 0 ? 'border-top: 1rpx solid #eee;' : ''">
-                    <view class="row between center">
-                        <!-- 左侧 图标 + 文字 -->
-                        <view class="row center">
-                            <image class="icon" :src="item.name" mode="aspectFit"
-                                :style="{ width: item.size + 'px', height: item.size + 'px' }" />
-                            <text class="label" :style="{
-                                fontSize: item.textsize + 'px',
-                                color: item.textcolor,
-                                marginLeft: item.space + 'px'
-                            }">
-                                {{ item.title }}
-                            </text>
-                        </view>
-                        <!-- 右箭头 -->
-                        <text class="arrow">›</text>
-                    </view>
-                </view>
-            </block>
-
-            <!-- 九宫格模式 -->
-            <view class="grid" v-if="busslist.length % 3 === 0">
-                <view class="grid-item" v-for="(item, index) in busslist" :key="index" @click="navurlnine">
-                    <image class="icon" :src="item.name" mode="aspectFit"
-                        :style="{ width: item.size + 'px', height: item.size + 'px' }" />
-                    <text class="grid-label" :style="{
-                        fontSize: item.textsize + 'px',
-                        color: item.textcolor,
-                        marginTop: item.space + 'px'
-                    }">
-                        {{ item.title }}
-                    </text>
-                </view>
-            </view>
-        </view>
-
-
-        <view class="busslist" v-if="pagelist.length > 0">
-            <block v-for="(item, index) in pagelist" :key="index">
-                <view class="busul" @click="navurl" data-type="pageshow" data-stype="bussnav"
-                    :data-parameter="item.stype" :data-phone="userinfo.phoneNumber"
-                    :style="index !== 0 ? 'border-top: 1rpx solid #eee;' : ''">
-                    <view class="row between center">
-
-                        <!-- 左侧 图标 + 文字 -->
-                        <view class="row center">
-                            <image class="icon" :src="item.icoimg" mode="aspectFit"
-                                style="width: 26px; height: 26px;" />
-                            <text class="label">
-                                {{ item.title }}
-                            </text>
-                        </view>
-
-                        <!-- 右侧箭头 -->
-                        <text class="arrow">›</text>
-
-                    </view>
-                </view>
-            </block>
+        <view v-if="pagelist.length > 0">
+            <BussList :busslist="pagelist" mode="list" />
         </view>
 
 
@@ -155,7 +93,7 @@
         <view class="linebbb"></view>
         <view class="adminlist" v-if="adminlist.length > 0">
             <block v-for="(item, index) in adminlist" :key="index">
-                <view class="busul" @click="navurl" :data-type="item.pages" :data-stype="item.stype"
+                <view class="busul" @click="navurl($event)" :data-type="item.pages" :data-stype="item.stype"
                     :data-parameter="item.parameter" :data-phone="userinfo.phoneNumber"
                     :style="index !== 0 ? 'border-top: 1rpx solid #e1e1e1;' : ''">
                     <view class="row between center">
@@ -195,23 +133,40 @@
 </template>
 
 <script setup>
+import BussList from "@/components/BussList.vue"
 import { get_nav } from "@/api/user"
 import { onMounted, ref } from 'vue'
 import { navigateTo } from "@/utils/route"
-
+import { request } from "@/api/request"
+import { updateUser } from "@/api/user"
+import { uploadFile } from "@/api/upload"
 const userinfo = ref({
     level: false,
-    phoneNumber: "",
-    openid: "",
-    avatarUrl: "https://www.bing.com/th/id/OIP.qOVNXup8kQ0DZg7RTVN3ZwHaE8?w=276&h=211&c=8&rs=1&qlt=90&o=6&pid=3.1&rm=2"
+    phone: uni.getStorageSync('phone') || "",
+    openid: uni.getStorageSync('openid') || "",
+    avatar: ""
 })
-const busslist = ref([])
+
+const busslist = ref([{
+    title: "我的需求",
+    icon: 'http://8.134.199.208:9000/zhonghui/2026/03/14/d7efc5a0-799a-4a2e-a093-bd8717ebb7f2.png',
+    pageRoute: "myNeeds"
+}, {
+    title: "我的微信",
+    icon: 'http://8.134.199.208:9000/zhonghui/2026/03/14/b448ffa5-82cc-4583-9541-8a8239822402.png',
+    pageRoute: "wxChat"
+}])
 const adminlist = ref([])
 const pagelist = ref([
     {
-        "id": 1,
         "title": "企粤圈简介",
+        icon: "https:\/\/qishunyi.com\/upload\/image\/gsjj.png",
+        pageRoute: "myNeeds",
+
+        "id": 1,
+
         "content": "<p>企粤圈平台连接企业和消费者，诚邀企业进驻，发布需求和圈子，抽奖。<\/p>",
+
         "icoimg": "https:\/\/qishunyi.com\/upload\/image\/gsjj.png",
         "stype": "kefu",
         "isshow": "true",
@@ -223,8 +178,12 @@ const pagelist = ref([
         "showkefu": "true"
     },
     {
-        "id": 2,
         "title": "抽奖规则",
+        icon: "https:\/\/qishunyi.com\/upload\/image\/gsjj.png",
+        pageRoute: "myNeeds",
+
+
+        "id": 2,
         "content": "<p>1、每天通过分享或转发企粤圈可分享页面给未被分享标记的用户（新用户），每个新用户获得1次抽奖机会，可叠加。当天累积的次数不用，次日将清零不累计。<\/p><p>2、每天通过圈子、需求、资讯页面的评论或回复审核通过，每条获得1次抽奖机会，不可叠加。当天累积的次数不用，次日将清零不累计。<\/p><p>3、每天通过创建圈子、发布需求审核通过，每次获得1次抽奖机会，不可叠加。当天累积的次数不用，次日将清零不累计。<\/p><p>4、抽中服务或产品，请在&nbsp;我的&nbsp;--&nbsp;抽奖记录&nbsp;兑换奖品。抽中多次相同服务时，同一人仅可兑换一次该服务。<\/p><p>5、用户每天登录抽奖页面，赠送1次抽奖机会。当天不用将清零不累计。2024\/5\/8日起，暂停赠送次数，恢复时间另行通知！<\/p><p>6、抽中现金时，系统即时将对应金额打到您的微信零钱账户。<\/p>",
         "icoimg": "https:\/\/qishunyi.com\/upload\/image\/gsjj.png",
         "stype": "luck",
@@ -237,8 +196,11 @@ const pagelist = ref([
         "showkefu": "false"
     },
     {
-        "id": 8,
         "title": "发布奖励",
+        pageRoute: "myNeeds",
+        icon: "https:\/\/qishunyi.com\/upload\/image\/gsjj.png",
+        "id": 8,
+
         "content": "<p>企粤圈邀请企业发布圈子\/需求，奖励现金。<\/p>",
         "icoimg": "https:\/\/qishunyi.com\/upload\/image\/gsjj.png",
         "stype": "luw",
@@ -251,8 +213,10 @@ const pagelist = ref([
         "showkefu": "true"
     },
     {
+        pageRoute: "myNeeds",
         "id": 9,
         "title": "助企",
+        icon: "https:\/\/qishunyi.com\/upload\/image\/gsjj.png",
         "content": "<p>企粤圈企业服务助力企业发展<\/p>",
         "icoimg": "https:\/\/qishunyi.com\/upload\/image\/gsjj.png",
         "stype": "zhuqi",
@@ -265,8 +229,11 @@ const pagelist = ref([
         "showkefu": "true"
     },
     {
+        pageRoute: "myNeeds",
         "id": 10,
         "title": "会计工厂",
+        icon: "https:\/\/qishunyi.com\/upload\/image\/gsjj.png",
+
         "content": "<p>中沪航会计工厂赋能服务财税公司，提高财税工作效率，整合财税行业，增加经济价值。<\/p>",
         "icoimg": "https:\/\/qishunyi.com\/upload\/image\/gsjj.png",
         "stype": "kjgc",
@@ -288,12 +255,21 @@ onMounted(async () => {
     // console.log(res)
     lilist.value = res.lilist
     adminlist.value = res.adminlist
-    busslist.value = res.busslist
+    const user = JSON.parse(uni.getStorageSync("userInfo") || "{}")
+    userinfo.value = user
+
+    console.log(userinfo)
+    const re1s = await request("/getChat", {
+        data: {
+            openid: '11'
+        }
+    })
+    print(re1s)
 })
 
 
 const navurl = (e) => {
-    // console.log(e.currentTarget.dataset)
+    console.log(e)
     const pages = e.currentTarget.dataset.type
     const parameter = e.currentTarget.dataset.parameter
 
@@ -307,9 +283,21 @@ const navurl = (e) => {
         navigateTo(url)
     }
 }
+const navurlnine = (e) => {
+    //console.log(this.busslist[e])
+    var arg = {
+        "pages": this.busslist[e].pages,
+        "parameter": this.busslist[e].parameter
+    }
+    this.gotopage(arg)
+    // return false
+}
 
 // 获取手机号码
 const getPhone = (e) => {
+    if (userinfo.phone) {
+        return
+    }
     if (!e.detail.encryptedData) {
         uni.showToast({
             title: '用户取消授权',
@@ -322,7 +310,7 @@ const getPhone = (e) => {
     login(e.detail.encryptedData, e.detail.iv).then((res) => {
         uni.hideLoading()
         userinfo.value.openid = res?.openid
-        userinfo.value.phoneNumber = res?.phoneNumber
+        userinfo.value.phone = res?.phone
     }).catch(() => {
         uni.hideLoading()
         uni.showToast({
@@ -350,6 +338,8 @@ const chnickname = (e) => {
 
     userinfo.value.nickName = e.detail.value
     // 后端保存
+    const data = { "nickname": e.detail.value }
+    const a = updateUser({ "nickname": e.detail.value })
 }
 
 // 选择头像
@@ -359,8 +349,23 @@ const onChooseAvatar = (e) => {
     const tempAvatar = e.detail.avatarUrl
 
     // 👉 如果只是本地展示（最常见）
-    userinfo.value.avatarUrl = tempAvatar
+    userinfo.value.avatar = tempAvatar
     // 后端保存图片
+    // 上传到后端
+    uploadFile(tempAvatar)
+        .then((serverUrl) => {
+            // const idx = files.value.indexOf(fileObj)
+            // fileObj.status = 'success'
+           console.log( serverUrl)
+           const a = updateUser({ "avatar": serverUrl })
+            // files.value.splice(idx, 1, { ...fileObj })
+
+        })
+        .catch((err) => {
+            console.error('上传失败', err)
+            uni.showToast({ title: data.msg || '上传失败', icon: 'none' })
+
+        })
 
 }
 

@@ -27,6 +27,9 @@ class SocketManager {
         this.onOpenCallback = null
         this.onMessageCallback = null
         this.onCloseCallback = null
+
+        this.pendingAcks = {}
+        this.ACK_TIMEOUT = 5000
     }
 
     init({ param, onOpen, onMessage, onClose }) {
@@ -79,6 +82,18 @@ class SocketManager {
                 return
             }
 
+            // ✅ ACK 处理
+            if (data?.type === 'ack' && data.msg_id) {
+                const pending = this.pendingAcks[data.msg_id]
+                if (pending) {
+                    clearTimeout(pending.timer)
+                    pending.resolve(data)
+                    delete this.pendingAcks[data.msg_id]
+                }
+                return
+            }
+
+
             this.onMessageCallback?.(data)
         })
 
@@ -95,21 +110,39 @@ class SocketManager {
 
     /* ================== 发送 ================== */
 
-    send(data) {
-        const payload = typeof data === 'string'
-            ? data
-            : JSON.stringify(data)
+    ws_send(data) {
+        const msg_id = Date.now() + '_' + Math.random().toString(36).slice(2)
 
-        if (this.isConnected || socketTask) {
-            socketTask.send({
-                data: payload,
-                fail: () => {
-                    this.messageQueue.push(payload)
-                }
-            })
-        } else {
-            this.messageQueue.push(payload)
-        }
+        const payload = JSON.stringify({
+            ...data,
+            msg_id
+        })
+
+        return new Promise((resolve, reject) => {
+            // 记录 ack
+            this.pendingAcks[msg_id] = {
+                resolve,
+                reject,
+                timer: setTimeout(() => {
+                    delete this.pendingAcks[msg_id]
+                    reject(new Error('ws_send timeout'))
+                }, this.ACK_TIMEOUT)
+            }
+
+            // 发送 or 入队
+            if (this.isConnected && socketTask) {
+                socketTask.send({
+                    data: payload,
+                    fail: () => {
+                        clearTimeout(this.pendingAcks[msg_id].timer)
+                        delete this.pendingAcks[msg_id]
+                        reject(new Error('socket send fail'))
+                    }
+                })
+            } else {
+                this.messageQueue.push(payload)
+            }
+        })
     }
 
     /* ================== 关闭 ================== */
@@ -195,7 +228,7 @@ class SocketManager {
     _flushQueue() {
         while (this.messageQueue.length && this.isConnected) {
             if (!socketTask) return
-            this.socketTask.send({ data: this.messageQueue.shift() })
+            socketTask.send({ data: this.messageQueue.shift() })
         }
     }
 
@@ -213,11 +246,28 @@ function buildWSUrl(url, param = {}) {
     const keys = Object.keys(param || {})
     if (!keys.length) return url
 
-    const query = keys
-        .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(param[k])}`)
-        .join('&')
+    // const query = keys
+    //     .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(param[k])}`)
+    //     .join('&')
 
+    const query = keys
+        .map(k => {
+            let v = param[k]
+
+            // ✅ 如果是对象，转 JSON
+            if (typeof v === 'object' && v !== null) {
+                v = JSON.stringify(v)
+            }
+
+            return `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`
+        })
+        .join('&')
     return url.includes('?') ? `${url}&${query}` : `${url}?${query}`
 }
 
-export default new SocketManager()
+const socketManager = new SocketManager()
+
+export {
+    socketManager,
+
+}

@@ -42,7 +42,7 @@ export default {
 				})
 			}
 		})
-		login("", "")
+		login()
 	},
 	onHide: function () {
 		console.log('App Hide')
@@ -54,7 +54,7 @@ export default {
 @import "@/common/styles/base.css";
 
 page {
-	background-color: #f1f1f1;
+	background-color: white;
 }
 
 /*每个页面公共css */

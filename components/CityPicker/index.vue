@@ -5,8 +5,8 @@
             @columnchange="bindMultiPickerColumnChange">
             <!-- 显示选中的城市 -->
             <slot>
-                <view class="address" v-if="selectedCity && selectedCity !== '全部'">
-                    {{ selectedCity ? selectedCity.slice(0, 2) : '' }}
+                <view class="address" v-if="selectedCity && selectedCity.city !== '全部'">
+                    {{ selectedCity.city ? selectedCity.city.slice(0, 2) : '' }}
                 </view>
                 <view class="address" v-else>
                     <image class="address_icon" src="/static/icon/globe.png" mode="widthFix" />
@@ -53,7 +53,10 @@ const bindMultiPickerChange = (e) => {
     const [provinceIndex, cityIndex] = e.detail.value;
     const province = multiArray.value[0][provinceIndex];
     const city = multiArray.value[1][cityIndex];
-    selectedCity.value = `${province} - ${city}`;
+    selectedCity.value = {
+        province,
+        city
+    }
     multiIndex.value = [provinceIndex, cityIndex];
     // 通知父组件更新 v-model
     emit('update:modelValue', selectedCity.value);

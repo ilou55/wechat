@@ -16,56 +16,20 @@
 
         <view class="chat-page">
             <!-- 聊天消息列表 -->
-            <view v-for="(item, idx) in chatList" :key="idx" class="chat-item">
-                <!-- 时间分隔符 -->
-                <template v-if="item.type === 'time'">
-                    <view class="time-viewider">{{ item.content }}</view>
-                </template>
-
-                <!-- 聊天内容项 -->
-                <template v-else>
-                    <view :class="['msg-box', item.isRight ? 'right-msg' : 'left-msg']">
-                        <!-- 头像 -->
-                        <img :src="item.avatar" class="avatar" alt="头像" />
-
-                        <view class="flex flex-col msg-content-wrap">
-                            <!-- 用户名+地区+时间 -->
-                            <view v-if="!item.isRight" class="user-info">
-                                <span class="username">{{ item.username }}</span>
-                                <span class="area">{{ item.area ? `(${item.area})` : "" }}</span>
-                                <span class="time">{{ item.time }}</span>
-                            </view>
-                            <span v-else class="time">{{ item.time }}</span>
-
-                            <!-- 文字内容 -->
-                            <view :style="item.bgStyle" class="msg-text">
-                                {{ item.content }}
-
-                                <!-- 媒体混合区 -->
-                                <view v-if="item.mediaList && item.mediaList.length" class="media-group grid-3x2">
-                                    <view class="media-item" v-for="(m, index) in item.mediaList" :key="index">
-                                        <!-- 图片 -->
-                                        <image v-if="m.type === 'image'" :src="m.url" mode="aspectFill" class="msg-img"
-                                            @click="previewImage(item.mediaList, index)" />
-
-
-                                        <!-- 视频 -->
-                                        <video v-else-if="m.type === 'video'" :src="m.url" controls playsinline
-                                            class="msg-video"> </video>
-
-                                    </view>
-                                </view>
-                            </view>
-
-                        </view>
-                    </view>
-                </template>
+            <view v-if="chatList.length > 0" v-for="(item, idx) in chatList" :key="idx" class="chat-item">
+                <MessageCard :avatar="item.avatar" :name="item.username" time="2小时前" :location="item.rooms"
+                    :content="item.content" :images="item.mediaList" />
+            </view>
+            <view v-else class="empty-tip">
+                暂时没有需求哦
             </view>
         </view>
+
         <!-- 底部固定栏 -->
         <view class="bottom-bar">
             <button class="btn" @tap="showPopup = true">发布我的需求</button>
         </view>
+        
         <BasePopup v-model="showPopup" title="发布需求" height="60%">
             <view>
                 <!-- Picker -->
@@ -82,7 +46,7 @@
                     <CityPicker v-model="send_city">
                         <view class="tags">
                             <view v-for="(city, index) in selectedCities" :key="city" class="tag">
-                                {{ city }}
+                                {{ city.city }}
                                 <text class="tag-delete" @click.stop="removeCity(index)">×</text>
                             </view>
                             <!-- 选择城市按钮，未满5个才显示 -->
@@ -97,30 +61,40 @@
                 <!-- Textarea -->
                 <view class="line-input">
                     <view class="label">内容</view>
-                    <textarea class="textarea" placeholder="请输入内容（500字以内）" maxlength="500" v-model="value"></textarea>
+                    <textarea class="textarea" placeholder="请输入内容（500字以内）" maxlength="500" v-model="content"></textarea>
                 </view>
 
             </view>
-            <MediaUploader :max="3" @change="onChange" />
+            <MediaUploader :max="3" @change="onUpload" />
             <!-- 确认 / 取消 按钮 -->
             <view class="button-row flex">
-                <button class="confirm-btn" @click="confirmSelection">确认</button>
+                <button class="confirm-btn" @click="confirmSend">确认</button>
             </view>
         </BasePopup>
     </view>
 </template>
 
 <script setup>
-import socketManager from '@/utils/wsManager';
+import { socketManager } from '@/utils/wsManager';
 import { onMounted, onBeforeUnmount, computed, ref, watch } from 'vue'
+import MessageCard from '@/components/messageCard.vue'
 import BasePopup from '@/components/BasePopup/BasePopup.vue'
 import MediaUploader from '@/components/MediaUploader/MediaUploader.vue'
 import CityPicker from '@/components/CityPicker'
 
 const showPopup = ref(false)
-const city = ref("")
+const city = ref({
+    province: '全部',
+    city: '全部'
+})
 
+const options = ['工商财务', '执照收转', '地址托管', '疑难业务', '资质办证', '金融牌照', '其他']
+const selectedOption = ref(options[0])
 const send_city = ref("")
+const content = ref("")
+const file = ref([])
+// 搜索框值
+const searchValue = ref('')
 // 监听变化
 watch(send_city, (newVal, oldVal) => {
     console.log('城市变化了:', newVal)
@@ -147,24 +121,56 @@ watch(send_city, (newVal, oldVal) => {
 })
 
 // 确认选择
-const confirmSelection = () => {
-    // 这里可以执行提交逻辑，比如打印或者发请求
-    console.log('已选择城市：', selectedCities.value.join(', '))
-    // 可以关闭弹窗或提示成功
-    uni.showToast({
-        title: '已确认',
-        icon: 'success'
+const confirmSend = () => {
+    const f = file.value.map((f, index) => {
+        if (f.status === "uploading") {
+            console.log(f)
+            uni.showToast({
+                title: '图片在上传中',
+                icon: 'none'
+            })
+        }
+        if (f.status === "fail") {
+            uni.showToast({
+                title: '图片上传失败',
+                icon: 'none'
+            })
+        }
+        // 创建文件对象
+        return {
+            url: f.serverUrl,
+            type: f.type,
+        }
     })
-}
-// 搜索框值
-const searchValue = ref('')
-const onChange = (list) => {
-    console.log('当前选择文件', list)
-    // list: [{url, type:image|video}]
+    const data = {
+        type: "send_msg",
+        data: {
+            f_type: selectedOption.value,
+            goal_city: selectedCities.value,
+            content: content.value.trim(),
+            file: f
+        }
+    }
+    socketManager.ws_send(data)
+        .then(() => {
+            uni.showToast({
+                title: '发布成功',
+                icon: 'success'
+            })
+            console.log('✅ 发送成功（服务端已确认）')
+        })
+        .catch(err => {
+            uni.showToast({
+                title: '发布失败',
+                icon: 'error'
+            })
+        })
 }
 
-const options = ['工商财务', '执照收转', '地址托管', '疑难业务', '资质办证', '金融牌照', '其他']
-const selectedOption = ref(options[0])
+const onUpload = (list) => {
+    // console.log('当前选择文件', list)
+    file.value = list
+}
 
 const onPickerChange = (e) => {
     selectedOption.value = options[e.detail.value]
@@ -197,9 +203,10 @@ const previewImage = (list, index) => {
 }
 
 onMounted(() => {
-    // login()
+    const user_id = uni.getStorageSync('openid') || Date.now() + '_' + Math.random().toString(36).slice(2)
+
     socketManager.init({
-        param: { "user_id": "刘小", city: "茂名" },
+        param: { "openid": user_id, city: city.value.city, province: city.value.province },
         onOpen: (res) => {
             console.log('socket opened', res);
         },
@@ -216,8 +223,6 @@ onMounted(() => {
         onClose: (res) => {
             console.log('socket closed', res);
         },
-        heartbeatInterval: 15000, // 15s
-        reconnectDelay: 3000
     });
 })
 
@@ -293,140 +298,33 @@ onMounted(() => {
         max-width: 420px;
         flex: 1;
         /* 占满剩余空间 */
-        padding: 15px;
+        padding: 10px;
         border-radius: 8px;
 
-        /* 时间分隔符 */
-        .time-viewider {
-            text-align: center;
-            font-size: 12px;
-            color: #999;
-            margin: 10px 0;
-        }
-
-        .chat-item {
-            margin-bottom: 12px;
-        }
-
-        /* 消息容器 */
-        .msg-box {
+        .empty-tip {
             display: flex;
-            gap: 8px;
-            align-items: flex-start;
-        }
-
-        .right-msg {
-            flex-direction: row-reverse;
-        }
-
-        /* 头像 */
-        .avatar {
-            width: 40px;
-            height: 40px;
-            border-radius: 4px;
-            object-fit: cover;
-        }
-
-        /* 消息内容容器 */
-        .msg-content-wrap {
-            max-width: 80%;
-            flex: 1;
-        }
-
-        /* 用户信息+时间 */
-        .user-info {
-            display: flex;
+            justify-content: center;
+            /* 水平居中 */
             align-items: center;
-            gap: 4px;
-            font-size: 12px;
-            margin-bottom: 4px;
+            /* 垂直居中 */
+            height: 200px;
+            /* 可根据页面高度调整 */
+            font-size: 16px;
+            /* 字体大小 */
+            color: #999999;
+            /* 字体颜色柔和 */
+            background-color: #f5f5f5;
+            /* 背景淡灰 */
+            border-radius: 8px;
+            /* 圆角 */
+            margin: 10px;
+            /* 四周间距 */
+            text-align: center;
         }
 
-        .username {
-            font-weight: 500;
-        }
-
-        .area {
-            color: #666;
-        }
-
-        .time {
-            font-size: 12px;
-            color: #999;
-        }
     }
 }
 
-.right-msg .time {
-    text-align: right;
-    display: block;
-    margin-bottom: 4px;
-}
-
-/* 文字内容 */
-.msg-text {
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: #fff;
-    white-space: pre-wrap;
-    /* 保留换行 */
-    font-size: 14px;
-}
-
-/* 图片组 */
-.img-group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 8px;
-}
-
-.img-group.grid-3x2 {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-    margin-top: 8px;
-
-    .img-item {
-        position: relative;
-        width: 100%;
-        padding-top: 100%; // 高度 = 宽度 → 正方形
-        overflow: hidden;
-        border-radius: 6px;
-
-        .msg-img {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-    }
-}
-
-.media-group {
-    display: flex;
-    flex-wrap: wrap;
-    margin-top: 10rpx;
-}
-
-.media-item {
-    width: 30%;
-    margin: 1%;
-
-    .msg-img,
-    .msg-video {
-        // position: absolute;
-        // inset: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        width: 100%;
-        height: 200rpx;
-        border-radius: 8rpx;
-        // object-fit: cover;
-    }
-}
 
 .line-input {
     display: flex;

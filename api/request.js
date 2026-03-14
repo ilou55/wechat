@@ -8,12 +8,15 @@ const BASE_URL = ENV.API_BASE_URL + "/api"
 
 // 请求拦截器（可以处理 token）
 const requestInterceptor = (options) => {
-    const headers = options.header || {}
 
     const token = uni.getStorageSync('token')
 
-    headers['Authorization'] = `Bearer ${token}`
 
+    const headers = {
+        "Content-Type": "application/json", // 关键，保证发送 JSON
+        Authorization: token ? `Bearer ${token}` : "",
+        ...options.header
+    }
 
     options.header = headers
     return options
@@ -39,9 +42,9 @@ const responseInterceptor = (res) => {
 
 // 通用请求函数
 export const request = async (url, options = {}, method = 'GET',) => {
-    const { data = {}, needToken = false } = options
+    const { data = {}, needToken = false, header = {} } = options
     try {
-        const requestOptions = requestInterceptor({ url: BASE_URL + url, method, data, needToken })
+        const requestOptions = requestInterceptor({ url: BASE_URL + url, method, data, header })
         const res = await new Promise((resolve, reject) => {
             uni.request({
                 ...requestOptions,
