@@ -1,21 +1,63 @@
 <template>
+
     <view>
-        11
-    </view>
-    <!-- <view>
-        <u-sticky>
-            <view class="bigordertop">
-                <view class="searchleft">
-                    <u-search placeholder="请输入订单号/关键字" @change='keybody' @search="gotoseach" @custom="gotoseach"
-                        showAction="true" animation="true" :clearabled="false" :show-action="false"
-                        v-model="keyword"></u-search>
-                </view>
-                <view class="stypeoption">
-                    <u-subsection :list="stylelist" :current="current" @change="orderstype"></u-subsection>
+        <view class="bigordertop">
+            <view class="warntxtcss" v-if="true">
+                <view class="notice-bar">
+                    <view class="notice-text">
+                        24小时内未支付订单系统将会自动删除!
+                    </view>
                 </view>
             </view>
-        </u-sticky>
+            <!-- 搜索 -->
+            <view class="searchleft">
+                <input class="search-input" type="text" v-model="keyword" placeholder="请输入搜索内容" confirm-type="search"
+                    @input="keybody" @confirm="gotoseach" />
+            </view>
+            <!-- 订单状态 -->
+            <view class="subsection">
+                <view v-for="(item, index) in stylelist" :key="index" class="sub-item"
+                    :class="{ active: current === index }" @click="orderstype(index)">
+                    {{ item }}
+                </view>
+            </view>
+        </view>
 
+        <view class="chat-container">
+            <view class="card" v-for="(item, index) in chatList" :key="item._id">
+
+                <!-- 内容 -->
+                <view class="content">
+                    {{ item.f_type }}: {{ item.content }}
+                </view>
+
+                <!-- 图片 -->
+                <view v-if="item.mediaList && item.mediaList.length" class="media-group grid-3x2">
+                    <view class="media-item" v-for="(img, idx) in item.mediaList" :key="idx">
+                        <image :src="img.url" mode="aspectFill" class="msg-img"
+                            @click.stop="previewImage(item.mediaList, idx)" />
+                    </view>
+                </view>
+
+                <!-- 操作按钮 -->
+                <view class="actions">
+                    <view>浏览量👁：{{ item.views }}</view>
+
+                    <button :class="['action-btn', item.status == -1 ? 'btn-show' : 'btn-hide']" :disabled="false"
+                        hover-class="button-hover" @click="toggleHidden(item)">
+                        {{ item.status == -1 ? '显示' : '隐藏' }}
+                    </button>
+
+                    <button :disabled="false" hover-class="button-hover" @click="deleteMessage(item, index)">
+                        删除
+                    </button>
+                </view>
+
+            </view>
+        </view>
+
+    </view>
+    <!-- <view>
         <view class="warntxtcss" v-if="nopay">
             <u-notice-bar color="#ffffff" bgColor="#f56c6c" fontSize="12px" text="24小时内未支付订单系统将会自动删除!"></u-notice-bar>
         </view>
@@ -191,16 +233,90 @@
     </view> -->
 </template>
 
-<script>
+<script setup>
 import { request } from '../../../api/request';
+import { onMounted, onBeforeUnmount, computed, ref, watch } from 'vue'
+
+const keyword = ref("")
+const current = ref(0)
+const stylelist = ref(["全部", "一般需求", "会员需求"])
+const chatList = ref([])
+
+const orderstype = (index) => {
+    current.value = index
+    console.log("当前选择:", index)
+}
+
 onMounted(async () => {
-   
-    // console.log(res)
-    // lilist.value = res.lilist
-    // adminlist.value = res.adminlist
-    // busslist.value = res.busslist
+    request("/getChat", {
+        params: {
+            limit: 10,
+            skip: 0
+        }
+    }).then((res) => {
+        // console.log(res)
+        const { data } = res
+        // console.log(data)
+        if (data.length > 0) {
+            chatList.value = data
+        }
+    })
 })
 
+/* 图片预览 */
+const previewImage = (list, index) => {
+    // console.log()
+    const imgs = list
+        .filter(i => i.type === 'image')
+        .map(i => i.url)
+
+    // 当前点击的是第几个图片
+    const current = imgs.indexOf(list[index])
+
+    uni.previewImage({
+        urls: imgs,
+        current: imgs[current]
+    })
+}
+
+
+// 隐藏/显示消息（前端逻辑）
+const toggleHidden = async (item) => {
+    try {
+        // 根据当前状态切换
+        const newStatus = item.status === -1 ? 1 : -1
+
+        // 前端先更新状态（可选，增加即时反馈）
+        item.status = newStatus
+
+        // 调用接口更新后端
+        await request("/update_chat_status", {
+            data: { id: item._id, status: newStatus, openid: item.openid },
+        }, "POST")
+
+        uni.showToast({
+            title: newStatus === -1 ? "隐藏成功" : "显示成功",
+            icon: "success"
+        })
+    } catch (err) {
+        // 如果请求失败，恢复原状态
+        item.status = item.status === -1 ? 1 : -1
+        uni.showToast({ title: "操作失败", icon: "error" })
+        console.error(err)
+    }
+}
+
+// 删除消息（调用后端接口逻辑删除）
+const deleteMessage = async (item, index) => {
+    try {
+        await request(`/deleteMessage?id=${item._id}`, { needToken: true }, "POST")
+        chatList.value.splice(index, 1)
+        uni.showToast({ title: "删除成功", icon: "success" })
+    } catch (err) {
+        console.error(err)
+        uni.showToast({ title: "删除失败", icon: "error" })
+    }
+}
 
 // export default {
 //     data() {
@@ -211,7 +327,6 @@ onMounted(async () => {
 //             topshow: false,
 //             current: 0,
 //             orderlist: [],
-//             keyword: '',
 //             listarr: [],
 //             page: 0,
 //             saveimg: 0,
@@ -670,7 +785,7 @@ onMounted(async () => {
 // }
 </script>
 
-<style>
+<style scoped lang="scss">
 .bigordertop {
     background-color: #fff;
     border-bottom: 1rpx solid #eee;
@@ -679,11 +794,197 @@ onMounted(async () => {
 .searchleft {
     width: 90%;
     margin: 0 auto;
+    padding: 20rpx 0;
+
+    .search-input {
+        width: 100%;
+        height: 70rpx;
+        background: #f6f6f6;
+        border-radius: 35rpx;
+        padding: 0 30rpx;
+        font-size: 28rpx;
+    }
 }
 
-.searchleft {
-    padding: 20rpx 0;
+.warntxtcss {
+    width: 100%;
+
+    .notice-bar {
+        background: #f56c6c;
+        color: #ffffff;
+        font-size: 24rpx;
+        height: 60rpx;
+        line-height: 60rpx;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .notice-text {
+        white-space: nowrap;
+        position: absolute;
+        animation: noticeMove 10s linear infinite;
+    }
+
+    @keyframes noticeMove {
+        0% {
+            transform: translateX(100%);
+        }
+
+        100% {
+            transform: translateX(-100%);
+        }
+    }
 }
+
+.subsection {
+    margin-top: 5rpx;
+    margin-left: 5rpx;
+    margin-right: 5rpx;
+    display: flex;
+    background: #f6f6f6;
+    border-radius: 10rpx;
+    overflow: hidden;
+
+    .sub-item {
+        flex: 1;
+        text-align: center;
+        padding: 16rpx 0;
+        font-size: 28rpx;
+        color: #000000;
+    }
+
+    .sub-item.active {
+        background: #2979ff;
+        color: #ffffff;
+    }
+
+}
+
+.chat-container {
+    padding: 20rpx;
+    min-height: 100vh;
+
+    /* 聊天卡片 */
+    .card {
+        background: #ffffff;
+        border-radius: 16rpx;
+        transition: all 0.3s ease;
+        width: 90%;
+        border-radius: 12px;
+        padding: 16px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        margin: 20px auto;
+
+        /* 内容 */
+        .content {
+            margin-top: 10px;
+            font-size: 14px;
+            margin-bottom: 20rpx;
+            line-height: 1.6;
+        }
+    }
+
+    /* 操作区域 */
+    .actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 24rpx;
+        color: #666;
+        margin-top: 10rpx;
+    }
+
+    .actions view {
+        color: #999;
+    }
+
+    /* 按钮样式 */
+    button {
+        padding: 6rpx 14rpx;
+        border-radius: 20rpx;
+        font-size: 24rpx;
+        border: none;
+        color: #fff;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    button:hover {
+        opacity: 0.85;
+    }
+
+    /* 隐藏按钮 */
+    // button:nth-child(2) {
+    //     background-color: #909399;
+    //     /* 灰色 */
+    // }
+
+    .action-btn {
+        padding: 6rpx 12rpx;
+        border-radius: 8rpx;
+        font-size: 26rpx;
+        transition: all 0.2s;
+    }
+
+    /* 隐藏状态按钮样式 */
+    .btn-hide {
+        background-color: #909399;
+        /* 红色 */
+        color: #fff;
+        border: none;
+    }
+
+    /* 显示状态按钮样式 */
+    .btn-show {
+        background-color: #67c23a;
+        /* 绿色 */
+        color: #fff;
+        border: none;
+    }
+
+    /* 删除按钮 */
+    button:nth-child(3) {
+        background-color: #f56c6c;
+        /* 红色 */
+    }
+
+    /* 消息类型 + 内容 */
+    .content {
+        font-size: 28rpx;
+        line-height: 40rpx;
+        color: #333;
+        margin-bottom: 12rpx;
+    }
+
+    /* 图片组 */
+    .media-group {
+        display: flex;
+        flex-wrap: wrap;
+        margin-top: 10rpx;
+        margin: 0 auto;
+
+        .media-item {
+            width: 30%;
+            margin: 1%;
+
+            .msg-img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                width: 100%;
+                height: 200rpx;
+                border-radius: 8rpx;
+            }
+        }
+    }
+
+}
+
+
+
+
+
+
 
 .orderul {
     padding-bottom: 40rpx;

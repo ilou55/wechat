@@ -2,7 +2,7 @@
     <div class="card">
         <!-- 头部 -->
         <div class="header">
-            <img class="avatar" mode="aspectFill" :src="avatar || 'https://i.pravatar.cc/100'" />
+            <img class="avatar" mode="aspectFill" :src="avatar || 'https://qishunyi.com/upload/image/myluck.png'" />
 
             <div class="info">
                 <div class="name">{{ name }}</div>
@@ -20,10 +20,9 @@
         </div>
 
         <!-- 图片 -->
-
         <div v-if="images.length" class="media-group grid-3x2">
             <div class="media-item" v-for="(img, index) in images" :key="index">
-                <img :src="img.url" mode="aspectFill" class="msg-img" @click="previewImage(images, index)" />
+                <img :src="img.url" mode="aspectFill" class="msg-img" @click.stop="previewImage(images, index)" />
             </div>
         </div>
     </div>

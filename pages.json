@@ -13,6 +13,12 @@
 				"navigationBarBackgroundColor": "#3c9cff",
 				"navigationBarTextStyle": "white"
 			}
+		},
+		{
+			"path": "pages/chatDetail/index",
+			"style": {
+				"navigationStyle": "custom"
+			}
 		}
 	],
 	"globalStyle": {
@@ -41,8 +47,8 @@
 				{
 					"path": "myNeeds/index",
 					"style": {
-						"navigationBarTitleText": "",
-						"navigationBarBackgroundColor": "#f5f5dc"
+						"navigationBarTitleText": "我的需求",
+						"navigationBarBackgroundColor": "#ffffff"
 					}
 				},
 				{
@@ -54,9 +60,11 @@
 			]
 		}
 	],
-	"requiredPrivateInfos": [
-		"getLocation"
-	],
+	"requiredPrivateInfos": {
+		"getLocation": {
+			"desc": "获取您的位置信息，用于地图导航或附近服务"
+		}
+	},
 	"usingComponents": {},
 	"tabBar": {
 		"color": "#000000",

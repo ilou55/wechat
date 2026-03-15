@@ -16,9 +16,10 @@
 
         <view class="chat-page">
             <!-- 聊天消息列表 -->
-            <view v-if="chatList.length > 0" v-for="(item, idx) in chatList" :key="idx" class="chat-item">
-                <MessageCard :avatar="item.avatar" :name="item.username" time="2小时前" :location="item.rooms"
-                    :content="item.content" :images="item.mediaList" />
+            <view v-if="chatList.length > 0" v-for="(item, idx) in chatList" :key="idx" @click="goDetail(item)"
+                class="chat-item">
+                <MessageCard :avatar="item.avatar" :name="item.username" :time="formatTime(item.create_time)"
+                    :location="item.rooms" :content="item.content" :images="item.mediaList" />
             </view>
             <view v-else class="empty-tip">
                 暂时没有需求哦
@@ -29,7 +30,7 @@
         <view class="bottom-bar">
             <button class="btn" @tap="showPopup = true">发布我的需求</button>
         </view>
-        
+
         <BasePopup v-model="showPopup" title="发布需求" height="60%">
             <view>
                 <!-- Picker -->
@@ -76,13 +77,16 @@
 
 <script setup>
 import { socketManager } from '@/utils/wsManager';
+import { formatTime } from "@/utils/time"
+import { login } from "@/api/login"
 import { onMounted, onBeforeUnmount, computed, ref, watch } from 'vue'
 import MessageCard from '@/components/messageCard.vue'
 import BasePopup from '@/components/BasePopup/BasePopup.vue'
 import MediaUploader from '@/components/MediaUploader/MediaUploader.vue'
 import CityPicker from '@/components/CityPicker'
-
+import { navigateTo } from "@/utils/route"
 const showPopup = ref(false)
+
 const city = ref({
     province: '全部',
     city: '全部'
@@ -120,6 +124,11 @@ watch(send_city, (newVal, oldVal) => {
     }
 })
 
+const goDetail = (item) => {
+
+    navigateTo(`/pages/chatDetail/index?id=${item._id}&title=${item.f_type || ""}`)
+
+}
 // 确认选择
 const confirmSend = () => {
     const f = file.value.map((f, index) => {
@@ -157,7 +166,12 @@ const confirmSend = () => {
                 title: '发布成功',
                 icon: 'success'
             })
+            file.value = []
+            content.value = ""
+            selectedCities.value = []
+            showPopup.value = false
             console.log('✅ 发送成功（服务端已确认）')
+
         })
         .catch(err => {
             uni.showToast({
@@ -187,26 +201,18 @@ const removeCity = (index) => {
 // 聊天数据
 const chatList = ref([])
 
-/* 图片预览 */
-const previewImage = (list, index) => {
-    const imgs = list
-        .filter(i => i.type === 'image')
-        .map(i => i.url)
-
-    // 当前点击的是第几个图片
-    const current = imgs.indexOf(list[index].url)
-
-    uni.previewImage({
-        urls: imgs,
-        current: imgs[current]
-    })
-}
 
 onMounted(() => {
-    const user_id = uni.getStorageSync('openid') || Date.now() + '_' + Math.random().toString(36).slice(2)
+    //获取openid
+    const openid = uni.getStorageSync('openid')
+    if (!openid) {
+        login()
+    }
+
+    const id = uni.getStorageSync('openid') || Date.now() + '_' + Math.random().toString(36).slice(2)
 
     socketManager.init({
-        param: { "openid": user_id, city: city.value.city, province: city.value.province },
+        param: { "openid": id, city: city.value.city, province: city.value.province },
         onOpen: (res) => {
             console.log('socket opened', res);
         },
@@ -286,7 +292,7 @@ onMounted(() => {
 
         .btn {
             width: 90%;
-            height: 75rpx;
+            height: 85rpx;
             background-color: #fff;
             color: black;
             border-radius: 8rpx;

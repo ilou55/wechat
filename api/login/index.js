@@ -25,15 +25,15 @@ const login = (encryptedData = "", iv = "") => {
                     "POST"
                 )
                     .then(res => {
-                        const token = res?.token
-                        const openid = res?.openid
-                        const phone = res?.phone
+                        const token = res?.data?.token
+                        const openid = res?.data?.openid
+                        const phone = res?.data?.phone
 
                         if (token) {
                             uni.setStorageSync("openid", openid)
                             uni.setStorageSync("token", token)
                             uni.setStorageSync("phone", phone)
-                            uni.setStorageSync("userInfo", JSON.stringify(res))
+                            uni.setStorageSync("userInfo", JSON.stringify(res.data))
                         }
                         resolve(res)   // ✅ 关键：把结果抛给外层 then
                     })

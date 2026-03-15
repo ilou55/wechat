@@ -251,20 +251,19 @@ const isshow = ref(true)
 const lilist = ref([])
 
 onMounted(async () => {
-    const res = await get_nav({ openid: '11' })
+    const r = await get_nav({ openid: '11' })
     // console.log(res)
+    const res = r.data
     lilist.value = res.lilist
     adminlist.value = res.adminlist
     const user = JSON.parse(uni.getStorageSync("userInfo") || "{}")
     userinfo.value = user
 
-    console.log(userinfo)
     const re1s = await request("/getChat", {
         data: {
             openid: '11'
         }
     })
-    print(re1s)
 })
 
 
@@ -356,8 +355,8 @@ const onChooseAvatar = (e) => {
         .then((serverUrl) => {
             // const idx = files.value.indexOf(fileObj)
             // fileObj.status = 'success'
-           console.log( serverUrl)
-           const a = updateUser({ "avatar": serverUrl })
+            console.log(serverUrl)
+            const a = updateUser({ "avatar": serverUrl })
             // files.value.splice(idx, 1, { ...fileObj })
 
         })

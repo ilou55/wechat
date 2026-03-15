@@ -33,18 +33,20 @@ const responseInterceptor = (res) => {
     }
     // 假设后端返回格式 { code: 0, data, msg }
     const { success, code, data, msg } = res.data
-    if (!success) {
-        uni.showToast({ title: msg || '接口异常', icon: 'error' })
-        throw res.data
-    }
-    return data
+    // console.log(res.data,res)
+    // if (!success) {
+    //     uni.showToast({ title: msg || '接口异常', icon: 'error' })
+    //     throw res.data
+    // }
+    return res.data
 }
 
 // 通用请求函数
 export const request = async (url, options = {}, method = 'GET',) => {
-    const { data = {}, needToken = false, header = {} } = options
+    const { data = {}, params = {}, needToken = false, header = {} } = options
     try {
-        const requestOptions = requestInterceptor({ url: BASE_URL + url, method, data, header })
+        const requestData = method === "GET" ? params : data
+        const requestOptions = requestInterceptor({ url: BASE_URL + url, method, data: requestData, header })
         const res = await new Promise((resolve, reject) => {
             uni.request({
                 ...requestOptions,

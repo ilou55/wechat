@@ -1,10 +1,10 @@
 // common/env.js
 
-const isDev =
-    process.env.NODE_ENV === 'development'
+const isDev = false
+// const isDev = true
 
-const PRO_BASE_URL = "127.0.0.1:8000"
-const DEV_BASE_URL = "effectiveness-nevada-communities-done.trycloudflare.com"
+const PRO_BASE_URL = "8.134.199.208:50889"
+const DEV_BASE_URL = "127.0.0.1:8000"
 export const ENV = {
     MODE: isDev ? 'development' : 'production',
 
@@ -12,12 +12,12 @@ export const ENV = {
     // HTTP 接口
     API_BASE_URL: isDev
         ? `http://${PRO_BASE_URL}`
-        : `https://${DEV_BASE_URL}`,
+        : `http://${DEV_BASE_URL}`,
 
     // WebSocket（小程序必须 wss）
     WS_URL: isDev
         ? `ws://${PRO_BASE_URL}/ws/chat`
-        : `wss://${DEV_BASE_URL}/ws/chat`,
+        : `ws://${DEV_BASE_URL}/ws/chat`,
 
     DEBUG: isDev
 }

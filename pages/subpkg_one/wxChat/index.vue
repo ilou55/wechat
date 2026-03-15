@@ -6,52 +6,62 @@
             <div class="row align-center ">
                 <div class="col-3 taituoleftxt">微信号：</div>
                 <div class="col-9 right-column">
-                    <input type="text" class="allinput weixininput" v-model="weixin" placeholder="请输入微信号" />
+                    <input type="text" class="allinput weixininput" v-model="wxID" placeholder="请输入微信号" />
                 </div>
             </div>
-            <div class="button-wrapper" v-if="oldphone && !weixin">
-                <button class="getmephone" @click="getmephone">使用{{ oldphone }}</button>
+            <div class="button-wrapper" v-if="phone && !wxID">
+                <button class="getmephone" @click="getmephone">使用{{ phone }}</button>
             </div>
         </div>
-
 
         <view class="ulli">
             <view class="row">
                 <view class="col-3 taituoleftxt">二维码：</view>
-                <view class="col-9 right-column">
-                    <view class="input-container">
-                        <!-- 选择图片按钮 -->
-                        <button class="choose-btn" @click="chooseImage">选择二维码</button>
 
-                        <!-- 已选择图片预览 -->
-                        <view v-if="license.length" class="preview-wrapper">
-                            <image :src="license[0].url" class="preview-img" @click="picpreview(0)"></image>
-                            <button class="delete-btn" @click="deletePic(0)">删除</button>
+                <view class="col-9 right-column">
+                    <view class="upload-box">
+
+                        <!-- 选择按钮 -->
+                        <view class="upload-btn" v-if="!license.length" @click="chooseImage">
+                            <text class="upload-icon">+</text>
+                            <text class="upload-text">上传二维码</text>
                         </view>
+
+                        <!-- 图片预览 -->
+                        <view v-if="license.length" class="preview-wrapper">
+                            <image :src="license[0].url" class="preview-img" mode="aspectFill" @click="picpreview(0)">
+                            </image>
+
+                            <view class="delete-btn" @click="deletePic(0)">×</view>
+                        </view>
+
                     </view>
                 </view>
             </view>
         </view>
 
         <!-- 是否公开 -->
-        <div class="ulli">
+        <!-- <div class="ulli">
             <div class="row">
                 <div class="col-3 taituoleftxt">是否公开：</div>
                 <div class="col-9">
                     <input type="checkbox" v-model="isopen" /> 公开
                 </div>
             </div>
-        </div>
+        </div> -->
 
         <!-- 提交按钮 -->
-        <div :class="subing ? 'bottomsub back' : 'bottomsub'" @click="gotorenzheng">
+        <div :class="subing ? 'bottomsub back' : 'bottomsub'" @click="submit">
             {{ subtext }}
         </div>
     </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { request } from '@/api/request'
+import { updateUser } from "@/api/user"
+import { uploadFile } from "@/api/upload"
+import { onMounted, onBeforeUnmount, computed, ref, watch } from 'vue'
 
 const openid = ref('')
 
@@ -61,11 +71,11 @@ const subtext = ref('提交')
 const subing = ref(false)
 
 
-const weixin = ref('')
-const oldphone = ref('123456789') // 示例已有值
+const wxID = ref('')
+const phone = ref('') // 示例已有值
 
 const getmephone = () => {
-    weixin.value = oldphone.value
+    wxID.value = phone.value
 }
 
 // 模拟你的接口 URL 对象
@@ -78,15 +88,18 @@ const Urls = {
 
 // 页面加载获取 openid
 onMounted(() => {
-    // const params = new URLSearchParams(window.location.search)
     const openid = uni.getStorageSync('openid')
-    // const id = params.get('openid')
+    const userInfoStr = uni.getStorageSync("userInfo") || "{}"
+    phone.value = uni.getStorageSync('phone') || ''
+    const userInfo = JSON.parse(userInfoStr)
+    license.value = [{
+        url: userInfo?.wxQR
+    }]
+    wxID.value = userInfo?.wxID
     if (openid) {
-        openid.value = id
-        getopenidwx()
+        openid.value = openid
     }
 })
-
 
 
 // 选择图片
@@ -120,109 +133,34 @@ function picpreview(index) {
         urls
     })
 }
-async function getopenidwx() {
-    try {
-        const res = await fetch(Urls.m().getoneweixin, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ openid: openid.value })
-        })
-        const data = await res.json()
-        if (data.msg === 'suc') {
-            oldphone.value = data.data.phoneNumber
-            weixin.value = data.data.weixinnumber
-            isopen.value = data.data.isopen === 'true'
-            license.value = data.data.weixinimg || []
-        }
-    } catch (err) {
-        console.error(err)
-    }
-}
 
-// function picpreview(index) {
-//     if (!license.value[index]) return
-//     const imgUrl = license.value[index].url
-//     const win = window.open()
-//     win.document.write(`<img src="${imgUrl}" style="width:100%"/>`)
-// }
-
-// function deletePic(index) {
-//     license.value.splice(index, 1)
-// }
-
-function afterRead(event) {
-    const file = event.target.files[0]
-    if (!file) return
-    const url = URL.createObjectURL(file)
-    license.value = [{ url, file }]
-}
-
-async function gotorenzheng() {
-    if (!license.value.length || !license.value[0].url) {
-        alert('没有上传微信二维码')
-        return
-    }
-    if (subing.value) return
-
+const submit = () => {
     subing.value = true
     subtext.value = '提交中...'
+    if (license.value.length > 0) {
+        console.log(license.value)
+        // 上传到后端
+        uploadFile(license.value[0])
+            .then((url) => {
+                license.value[0] = url
+            })
+            .catch((err) => {
+                console.error('上传失败', err)
 
-    let licenseurl = ''
-    if (!license.value[0].url.startsWith('https://')) {
-        // 上传文件
-        const formData = new FormData()
-        formData.append('fm[]', license.value[0].file)
-        formData.append('styles', 'weixin')
-
-        const res = await fetch('https://www.qishunyi.com/upload/', {
-            method: 'POST',
-            body: formData
-        })
-        const result = await res.json()
-        if (result.msg === 'suc') {
-            licenseurl = result.data
-        } else {
-            alert('二维码上传失败')
-            subing.value = false
-            subtext.value = '提交'
-            return
+            })
+    }
+    updateUser(
+        {
+            wxID: wxID.value,
+            wxQR: license.value[0].url
         }
-    } else {
-        licenseurl = license.value[0].url
-    }
-
-    // 提交数据
-    const arg = {
-        openid: openid.value,
-        weixin: weixin.value,
-        weixinimg: licenseurl,
-        isopen: isopen.value
-    }
-
-    try {
-        const res = await fetch(Urls.m().upopenidwx, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(arg)
-        })
-        const data = await res.json()
-        if (data.msg === 'suc') {
-            alert(data.datatext)
-            window.history.back()
-        } else {
-            alert(data.datatext)
-            subing.value = false
-            subtext.value = '提交'
-        }
-    } catch (err) {
-        console.error(err)
-        subing.value = false
-        subtext.value = '提交'
-    }
+    )
+    subing.value = false
+    subtext.value = '提交'
 }
 </script>
 
-<style>
+<style scoped lang="scss">
 .container {
     width: 90%;
     margin: 0 auto;
@@ -276,22 +214,6 @@ async function gotorenzheng() {
 }
 
 
-
-
-
-
-
-
-
-
-.preview-img {
-    width: 80px;
-    height: 80px;
-    margin-top: 10px;
-    object-fit: cover;
-    cursor: pointer;
-}
-
 .bottomsub {
     margin-top: 30px;
     text-align: center;
@@ -306,10 +228,6 @@ async function gotorenzheng() {
     background-color: #eee;
     color: #666;
 }
-
-
-
-
 
 .col-9.right-column {
     flex: 0 0 75%;
@@ -332,36 +250,60 @@ input[type="file"] {
     box-sizing: border-box;
 }
 
-/* 预览图片 + 删除按钮容器 */
-.preview-wrapper {
+.upload-box {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    /* 图片和按钮水平居中 */
-    margin-top: 8px;
+
+    /* 上传按钮 */
+    .upload-btn {
+        width: 250rpx;
+        height: 250rpx;
+        border: 2rpx dashed #dcdfe6;
+        border-radius: 12rpx;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        color: #999;
+        background: #fafafa;
+    }
+
+    .upload-icon {
+        font-size: 48rpx;
+        line-height: 48rpx;
+    }
+
+    .upload-text {
+        font-size: 24rpx;
+        margin-top: 8rpx;
+    }
 }
 
-/* 预览图片 */
-.preview-img {
-    width: 80px;
-    height: 80px;
-    object-fit: cover;
-    cursor: pointer;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-}
+/* 预览 */
+.preview-wrapper {
+    width: 250rpx;
+    height: 250rpx;
+    position: relative;
 
-/* 删除按钮 */
-.delete-btn {
-    margin-top: 5px;
-    background-color: #eee;
-    border: none;
-    border-radius: 20px;
-    color: #333;
-    font-size: 12px;
-    padding: 0 20px;
-    height: 36px;
-    line-height: 36px;
-    cursor: pointer;
+    .preview-img {
+        width: 250rpx;
+        height: 250rpx;
+        border-radius: 12rpx;
+        box-shadow: 0 4rpx 10rpx rgba(0, 0, 0, 0.08);
+    }
+
+    /* 删除按钮 */
+    .delete-btn {
+        position: absolute;
+        top: 0;
+        right: 0rpx;
+        background: #ff4d4f;
+        color: #fff;
+        width: 40rpx;
+        height: 40rpx;
+        text-align: center;
+        line-height: 40rpx;
+        border-radius: 0 8rpx 0 8rpx;
+    }
 }
 </style>

@@ -3,7 +3,8 @@
     display: flex;
 }
 
-.between {
+.between,
+.space {
     justify-content: space-between;
 }
 
