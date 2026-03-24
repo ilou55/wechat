@@ -20,28 +20,28 @@ export default {
 		});
 
 		console.log('App Show')
-		uni.requirePrivacyAuthorize({
-			success: () => { // 用户同意隐私协议
-				uni.getLocation({ // 获取定位
-					type: 'gcj02',
-					success(res) {
-						console.log('定位成功', res.latitude, res.longitude)
-					},
-					fail(err) { // 获取定位失败
-						console.log('定位失败', err)
-						// uni.showModal({
-						// 	title: '需要定位权限',
-						// 	content: '请在设置中开启定位权限',
-						// 	success(res) {
-						// 		if (res.confirm) {
-						// 			uni.openSetting() // 打开系统设置让用户开启定位权限
-						// 		}
-						// 	}
-						// })
-					}
-				})
-			}
-		})
+		// uni.requirePrivacyAuthorize({
+		// 	success: () => { // 用户同意隐私协议
+		// 		uni.getLocation({ // 获取定位
+		// 			type: 'gcj02',
+		// 			success(res) {
+		// 				console.log('定位成功', res.latitude, res.longitude)
+		// 			},
+		// 			fail(err) { // 获取定位失败
+		// 				console.log('定位失败', err)
+		// 				// uni.showModal({
+		// 				// 	title: '需要定位权限',
+		// 				// 	content: '请在设置中开启定位权限',
+		// 				// 	success(res) {
+		// 				// 		if (res.confirm) {
+		// 				// 			uni.openSetting() // 打开系统设置让用户开启定位权限
+		// 				// 		}
+		// 				// 	}
+		// 				// })
+		// 			}
+		// 		})
+		// 	}
+		// })
 		//获取openid
 		login()
 	},

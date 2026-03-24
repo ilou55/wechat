@@ -20,19 +20,27 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+
+import { computed } from 'vue'
 import { uploadFile } from "@/api/upload"
 
 /* props */
 const props = defineProps({
-    max: { type: Number, default: 9 }
+    max: { type: Number, default: 9 },
+    modelValue: { type: Array, default: () => [] } // 外部传入 files
 })
 
 /* emits */
-const emit = defineEmits(['change'])
+const emit = defineEmits(['update:modelValue', 'change'])
 
-/* data */
-const files = ref([])
+/* 使用 computed 做双向绑定 */
+const files = computed({
+    get: () => props.modelValue,
+    set: (val) => {
+        emit('update:modelValue', val)
+        emit('change', val)
+    }
+})
 
 /* 选择文件并上传 */
 const choose = () => {
@@ -50,24 +58,23 @@ const choose = () => {
                     status: 'uploading',
                     serverUrl: ''
                 }
-                files.value.push(fileObj)
-                emit('change', files.value)
 
-                // 上传到后端
+                files.value = [...files.value, fileObj]
+
+                // 上传
                 uploadFile(f.tempFilePath)
-
                     .then((serverUrl) => {
-                        const idx = files.value.indexOf(fileObj)
                         fileObj.status = 'success'
+              
                         fileObj.serverUrl = serverUrl
-                        files.value.splice(idx, 1, { ...fileObj })
 
-                        emit('change', files.value)
+                        files.value = files.value.map(item =>
+                            item === fileObj ? { ...fileObj } : item
+                        )
                     })
-                    .catch((err) => {
-                        console.error('上传失败', err)
+                    .catch(() => {
                         fileObj.status = 'fail'
-                        emit('change', files.value)
+                        files.value = [...files.value]
                     })
             })
         }
@@ -76,8 +83,9 @@ const choose = () => {
 
 /* 删除文件 */
 const remove = (i) => {
-    files.value.splice(i, 1)
-    emit('change', files.value)
+    const arr = [...files.value]
+    arr.splice(i, 1)
+    files.value = arr
 }
 </script>
 

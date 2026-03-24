@@ -1,79 +1,67 @@
 <template>
     <view class="city-picker-wrapper">
-
-        <picker mode="multiSelector" :range="multiArray" :value="multiIndex" @change="bindMultiPickerChange"
-            @columnchange="bindMultiPickerColumnChange">
-            <!-- 显示选中的城市 -->
+        <picker mode="region" :value="pickerValue" @change="onChange" :custom-item="customItem">
             <slot>
-                <view class="address" v-if="selectedCity && selectedCity.city !== '全部'">
-                    {{ selectedCity.city ? selectedCity.city.slice(0, 2) : '' }}
-                </view>
-                <view class="address" v-else>
-                    <image class="address_icon" src="/static/icon/globe.png" mode="widthFix" />
+                <view class="address">
+                    <image :src="displayText == '全国' ? '/static/icon/globe.png' : '/static/icon/global.png'"
+                        class="address_icon" mode="scaleToFill" />
+                    <text :class="displayText == '全国' ? ' ' : 'select'">{{ displayText }}</text>
                 </view>
             </slot>
         </picker>
-
     </view>
 </template>
-
 <script setup>
-import { ref, toRefs, reactive, onMounted, watch } from 'vue'
-import provinceData from "@/common/province_city.json"
+import { ref, watch, computed } from 'vue'
 
-const cityData = ref([])// 省市数据
-const multiIndex = ref([0, 0])  // picker选择索引
-const selectedCity = ref("")     // 最终选中的省市
-const multiArray = ref([[], []])
+const customItem = '全国'
+// 当前选中
+const region = ref(['', '', ''])
+const pickerValue = ref(['', '', ''])
+
 // props
 const props = defineProps({
     modelValue: {
-        type: String,
-        default: ''
+        type: Array,
+        default: () => []
     }
 })
-const { modelValue } = toRefs(props)
 
 const emit = defineEmits(['update:modelValue'])
 
-// 监听 props 更新
-watch(() => modelValue, (val) => {
-    selectedCity.value = val
-})
-
-// 初始化数据
-onMounted(() => {
-    cityData.value = provinceData
-    multiArray.value[0] = cityData.value.map(item => item.name);
-    multiArray.value[1] = cityData.value[0].children.length > 0 ? cityData.value[0].children : [cityData.value[0].name] // 默认第一省的城市
-})
-
-// 选择完成
-const bindMultiPickerChange = (e) => {
-    const [provinceIndex, cityIndex] = e.detail.value;
-    const province = multiArray.value[0][provinceIndex];
-    const city = multiArray.value[1][cityIndex];
-    selectedCity.value = {
-        province,
-        city
+// 回显
+watch(() => props.modelValue, (val) => {
+    if (val && val.length === 3) {
+        region.value = val
+        pickerValue.value = val
     }
-    multiIndex.value = [provinceIndex, cityIndex];
-    // 通知父组件更新 v-model
-    emit('update:modelValue', selectedCity.value);
+}, { immediate: true })
+
+// 选择
+const onChange = (e) => {
+    const value = e.detail.value
+    region.value = value
+    pickerValue.value = value
+    emit('update:modelValue', value)
 }
 
-// 列滚动时触发（更新城市列）
-const bindMultiPickerColumnChange = (e) => {
-    const column = e.detail.column;
-    const value = e.detail.value;
+// 显示文本（智能）
+const displayText = computed(() => {
+    if (!region.value.length) return '全国'
 
-    if (column === 0) { // 省变化
-        multiArray.value[1] = cityData.value[value].children.length > 0 ? cityData.value[value].children : [cityData.value[value].name];
-        multiIndex.value[0] = value;
-        multiIndex.value[1] = 0; // 城市重置为第一个
-    } else if (column === 1) {
-        multiIndex.value[1] = value;
-    }
+    const [p, c, d] = region.value
+
+    if (d) return short(d)
+    if (c) return short(c)
+    if (p) return short(p)
+
+    return '全国'
+})
+
+// 截断
+const short = (text) => {
+    if (!text) return ''
+    return text.length > 3 ? text.slice(0, 3) + '...' : text
 }
 </script>
 
@@ -82,20 +70,29 @@ const bindMultiPickerColumnChange = (e) => {
 .city-picker-wrapper {
     position: relative;
 
-    .address_icon {
-        width: 40rpx;
-        height: 40rpx;
-    }
+
 }
 
 .address {
-    width: 100%;
-    height: 40rpx;
-    line-height: 40rpx;
-    text-align: center;
-    border-radius: 20rpx;
-    cursor: pointer;
+    display: flex;
+    flex-direction: column; // ⭐ 关键：上下排列
+    align-items: center; // 水平居中
+    gap: 4rpx;
+    font-size: 20rpx;
+
+    .select {
+        color: #fab84b;
+    }
+
+    .address_icon {
+        width: 35rpx;
+        height: 35rpx;
+        flex-shrink: 0; // ⭐ 防止被压缩
+    }
+
 }
+
+
 
 /* 弹出框内部样式 */
 .picker-body {

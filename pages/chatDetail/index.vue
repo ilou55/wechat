@@ -94,8 +94,8 @@ onLoad((options) => {
         // console.log(res)
         newsinfo.value = {
             ...newsinfo.value,
-            title: res.f_type,
-            ...res
+            title: res.data.f_type,
+            ...res.data
         }
     })
 

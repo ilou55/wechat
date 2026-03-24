@@ -149,11 +149,11 @@ const userinfo = ref({
 
 const busslist = ref([{
     title: "我的需求",
-    icon: 'http://8.134.199.208:9000/zhonghui/2026/03/14/d7efc5a0-799a-4a2e-a093-bd8717ebb7f2.png',
+    icon: 'https://minion.qishunyi.com/static/173ceb74-4d45-4a08-9769-af274dae63d9.png',
     pageRoute: "myNeeds"
 }, {
     title: "我的微信",
-    icon: 'http://8.134.199.208:9000/zhonghui/2026/03/14/b448ffa5-82cc-4583-9541-8a8239822402.png',
+    icon: 'https://minion.qishunyi.com/static/1f469226-e6bd-4e1d-a679-dd8da21cf541.png',
     pageRoute: "wxChat"
 }])
 const adminlist = ref([])

@@ -10,7 +10,7 @@
             </view>
             <!-- 城市选择器 -->
             <view class="address">
-                <CityPicker v-model="city"> </CityPicker>
+                <CityPicker v-model="region"> </CityPicker>
             </view>
         </view>
 
@@ -47,7 +47,7 @@
                     <CityPicker v-model="send_city">
                         <view class="tags">
                             <view v-for="(city, index) in selectedCities" :key="city" class="tag">
-                                {{ city.city }}
+                                {{ city[1] }}
                                 <text class="tag-delete" @click.stop="removeCity(index)">×</text>
                             </view>
                             <!-- 选择城市按钮，未满5个才显示 -->
@@ -66,7 +66,7 @@
                 </view>
 
             </view>
-            <MediaUploader :max="3" @change="onUpload" />
+            <MediaUploader :max="3" v-model="fileList" />
             <!-- 确认 / 取消 按钮 -->
             <view class="button-row flex">
                 <button class="confirm-btn" @click="confirmSend">确认</button>
@@ -85,23 +85,23 @@ import BasePopup from '@/components/BasePopup/BasePopup.vue'
 import MediaUploader from '@/components/MediaUploader/MediaUploader.vue'
 import CityPicker from '@/components/CityPicker'
 import { navigateTo } from "@/utils/route"
-const showPopup = ref(false)
+import { request } from '../../api/request';
 
-const city = ref({
-    province: '全部',
-    city: '全部'
-})
+const showPopup = ref(false)
+const region = ref(["全国", "全国", "全国"])
+const fileList = ref([])
 
 const options = ['工商财务', '执照收转', '地址托管', '疑难业务', '资质办证', '金融牌照', '其他']
 const selectedOption = ref(options[0])
 const send_city = ref("")
 const content = ref("")
-const file = ref([])
+
 // 搜索框值
 const searchValue = ref('')
-// 监听变化
+
+// 监听变化选择城市变化
 watch(send_city, (newVal, oldVal) => {
-    console.log('城市变化了:', newVal)
+    // console.log('城市变化了:', newVal)
     if (selectedCities.value.length >= 5) {
         uni.showToast({
             title: '最多选择5个城市',
@@ -125,32 +125,44 @@ watch(send_city, (newVal, oldVal) => {
 })
 
 const goDetail = (item) => {
-
     navigateTo(`/pages/chatDetail/index?id=${item._id}&title=${item.f_type || ""}`)
-
 }
 // 确认选择
 const confirmSend = () => {
-    const f = file.value.map((f, index) => {
-        if (f.status === "uploading") {
-            console.log(f)
-            uni.showToast({
-                title: '图片在上传中',
-                icon: 'none'
-            })
-        }
-        if (f.status === "fail") {
-            uni.showToast({
-                title: '图片上传失败',
-                icon: 'none'
-            })
-        }
-        // 创建文件对象
-        return {
-            url: f.serverUrl,
-            type: f.type,
-        }
-    })
+    // console.log(fileList.value)
+    // 1️⃣ 先检查状态
+    const hasUploading = fileList.value.some(f => f.status === 'uploading')
+    if (hasUploading) {
+        uni.showToast({
+            title: '图片还在上传中',
+            icon: 'none'
+        })
+        return
+    }
+
+    const hasFail = fileList.value.some(f => f.status === 'fail')
+    if (hasFail) {
+        uni.showToast({
+            title: '图片上传失败',
+            icon: 'none'
+        })
+        return
+    }
+
+    // 2️⃣ 再生成数据
+    const f = fileList.value.map(f => ({
+        url: f.serverUrl,
+        type: f.type,
+    }))
+
+    // if (!content.value || !content.value.trim()) {
+    //     uni.showToast({
+    //         title: '内容不能为空',
+    //         icon: 'none'
+    //     })
+    //     return
+    // }
+
     const data = {
         type: "send_msg",
         data: {
@@ -166,11 +178,11 @@ const confirmSend = () => {
                 title: '发布成功',
                 icon: 'success'
             })
-            file.value = []
             content.value = ""
             selectedCities.value = []
+            fileList.value = []
             showPopup.value = false
-            console.log('✅ 发送成功（服务端已确认）')
+            // console.log('✅ 发送成功（服务端已确认）')
 
         })
         .catch(err => {
@@ -179,11 +191,6 @@ const confirmSend = () => {
                 icon: 'error'
             })
         })
-}
-
-const onUpload = (list) => {
-    // console.log('当前选择文件', list)
-    file.value = list
 }
 
 const onPickerChange = (e) => {
@@ -208,11 +215,14 @@ onMounted(() => {
     if (!openid) {
         login()
     }
+    const userStr = uni.getStorageSync("userInfo") || '{}'
+    const userInfo = JSON.parse(userStr)
+    region.value = ["", userInfo?.city || "", userInfo?.district || ""]
 
     const id = uni.getStorageSync('openid') || Date.now() + '_' + Math.random().toString(36).slice(2)
 
     socketManager.init({
-        param: { "openid": id, city: city.value.city, province: city.value.province },
+        param: { "openid": id, city: region.value[1], district: region.value[2] },
         onOpen: (res) => {
             console.log('socket opened', res);
         },
@@ -230,8 +240,71 @@ onMounted(() => {
             console.log('socket closed', res);
         },
     });
+    const res = {}
+    request("/update_user", {
+        data: {
+            address: {
+                lat: res.latitude || 39.91848141642785,
+                lng: res.longitude || 116.3969921072894
+            }
+        }
+    }, "POST")
+    if (uni.getStorageSync('openid')) {
+        // console.log('定位失败')
+
+
+        uni.requirePrivacyAuthorize({
+            success: () => { // 用户同意隐私协议
+                uni.getLocation({ // 获取定位
+                    type: 'gcj02',
+                    success(res) {
+                        console.log('定位成功', res.latitude, res.longitude)
+                        request("api/update_user", {
+                            data: {
+                                address: {
+                                    lat: res.latitude | 116.3969921072894,
+                                    lng: res.longitude | 39.91848141642785
+                                }
+                            }
+                        })
+                    },
+                    fail(err) { // 获取定位失败
+                        console.log('定位失败', err)
+                        // uni.showModal({
+                        // 	title: '需要定位权限',
+                        // 	content: '请在设置中开启定位权限',
+                        // 	success(res) {
+                        // 		if (res.confirm) {
+                        // 			uni.openSetting() // 打开系统设置让用户开启定位权限
+                        // 		}
+                        // 	}
+                        // })
+                    }
+                })
+            }
+        })
+    }
+
 })
 
+watch(region, (newVal, oldVal) => {
+    const city = newVal[1] || '全国'
+    const district = newVal[2] || '全国'
+
+    // console.log('切换城市:', city, district)
+
+    // 通知后端切换
+    socketManager.ws_send({
+        type: 'switch_city',
+        city,
+        district
+    }).then((res) => {
+        console.log(res)
+        if (res?.type == "join") {
+            chatList.value = msg.data
+        }
+    })
+}, { deep: true })
 </script>
 
 <style scoped lang="scss">

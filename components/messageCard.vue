@@ -9,7 +9,7 @@
                 <div class="meta">
                     <span>{{ time }}</span>
                     <span class="dot">·</span>
-                    <span>{{ location?.[0] || "全部" }}</span>
+                    <span>{{ location?.join('/') || "全部" }}</span>
                 </div>
             </div>
         </div>
