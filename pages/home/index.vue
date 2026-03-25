@@ -19,11 +19,15 @@
             <view v-if="chatList.length > 0" v-for="(item, idx) in chatList" :key="idx" @click="goDetail(item)"
                 class="chat-item">
                 <MessageCard :avatar="item.avatar" :name="item.username" :time="formatTime(item.create_time)"
-                    :location="item.rooms" :content="item.content" :images="item.mediaList" />
+                   :location="(item.rooms || []).filter(r => r.trim() !== '全国')" :content="item.content" :images="item.mediaList" />
             </view>
             <view v-else class="empty-tip">
                 暂时没有需求哦
             </view>
+            <!-- 👇 加这个 -->
+            <view ref="bottomMarker" id="bottomMarker"></view>
+            <view v-if="loading" class="loading">加载中...</view>
+            <view v-if="noMore" class="no-more">--没有更多了--</view>
         </view>
 
         <!-- 底部固定栏 -->
@@ -79,7 +83,7 @@
 import { socketManager } from '@/utils/wsManager';
 import { formatTime } from "@/utils/time"
 import { login } from "@/api/login"
-import { onMounted, onBeforeUnmount, computed, ref, watch } from 'vue'
+import { onMounted, onBeforeUnmount, computed, nextTick, ref, watch } from 'vue'
 import MessageCard from '@/components/messageCard.vue'
 import BasePopup from '@/components/BasePopup/BasePopup.vue'
 import MediaUploader from '@/components/MediaUploader/MediaUploader.vue'
@@ -95,9 +99,79 @@ const options = ['工商财务', '执照收转', '地址托管', '疑难业务',
 const selectedOption = ref(options[0])
 const send_city = ref("")
 const content = ref("")
-
+const loading = ref(false)
+const noMore = ref(false)
+const page = ref(1)
+const pageSize = ref(10)
 // 搜索框值
 const searchValue = ref('')
+const bottomMarker = ref(null)
+let observer = null
+
+const getList = async () => {
+    if (loading.value || noMore.value || page.value == 1) return
+    loading.value = true
+    const data = {
+        type: "loading_msg",
+        data: {
+            page: page.value,
+            pageSize: pageSize.value,
+            city: region.value[1],
+            district: region.value[2]
+        }
+    }
+    socketManager.ws_send(data)
+        .then((res) => {
+            console.log(res, "more")
+            // if (res?.type == "more_msg") {
+            //     chatList.value.push(msg.data)
+            // }
+            // uni.showToast({
+            //     title: '发布成功',
+            //     icon: 'success'
+            // console.log('✅ 发送成功（服务端已确认）')
+            loading.value = false
+            page.value++
+        })
+        .catch(err => {
+            console.log(err)
+            // uni.showToast({
+            //     title: '',
+            //     icon: 'error'
+            // })
+        })
+
+    // 模拟接口请求
+    // await new Promise(res => setTimeout(res, 500))
+
+    // const list = Array.from({ length: 10 }).map((_, i) => ({
+    //     content: `消息 ${page.value * 10 + i + 1}`
+    // }))
+
+    // if (list.length < pageSize.value) noMore.value = true
+
+    // chatList.value.push(
+
+
+}
+
+onMounted(() => {
+    // 等 DOM 渲染完再绑定
+    nextTick(() => {
+        observer = uni.createIntersectionObserver()
+        observer.relativeToViewport().observe('#bottomMarker', (res) => {
+            // console.log('元素进入屏幕', res)
+            if (res.intersectionRatio > 0) {
+                getList()
+                // console.log('触发刷新')
+            }
+        })
+    })
+})
+
+onBeforeUnmount(() => {
+    observer.disconnect && observer.disconnect()
+})
 
 // 监听变化选择城市变化
 watch(send_city, (newVal, oldVal) => {
@@ -224,16 +298,25 @@ onMounted(() => {
     socketManager.init({
         param: { "openid": id, city: region.value[1], district: region.value[2] },
         onOpen: (res) => {
-            console.log('socket opened', res);
+            // console.log('socket opened', res);
         },
         onMessage: (msg) => {
             // msg.data 字符串或 Buffer
-            console.log('receive message', msg);
+            // console.log('receive message', msg);
             // chatList.value = msg.data
             if (msg.type == "join") {
                 chatList.value = msg.data
+                if (msg.data.length < pageSize.value) {
+                    noMore.value = true
+                }
             } else if (msg.type == "new_info") {
                 chatList.value.unshift(msg.data)
+            } else if (msg.type == "more_info") {
+                // console.log(msg.data)
+                chatList.value.push(...msg.data)
+                if (msg.data.length < pageSize.value) {
+                    noMore.value = true
+                }
             }
         },
         onClose: (res) => {
@@ -241,18 +324,18 @@ onMounted(() => {
         },
     });
     const res = {}
-    request("/update_user", {
-        data: {
-            address: {
-                lat: res.latitude || 39.91848141642785,
-                lng: res.longitude || 116.3969921072894
-            }
-        }
-    }, "POST")
+    // request("/update_user", {
+    //     data: {
+    //         address: {
+    //             lat: res.latitude || 39.91848141642785,
+    //             lng: res.longitude || 116.3969921072894
+    //         }
+    //     }
+    // }, "POST")
+
+
     if (uni.getStorageSync('openid')) {
         // console.log('定位失败')
-
-
         uni.requirePrivacyAuthorize({
             success: () => { // 用户同意隐私协议
                 uni.getLocation({ // 获取定位
@@ -262,8 +345,8 @@ onMounted(() => {
                         request("api/update_user", {
                             data: {
                                 address: {
-                                    lat: res.latitude | 116.3969921072894,
-                                    lng: res.longitude | 39.91848141642785
+                                    lat: res.latitude,//| 116.3969921072894
+                                    lng: res.longitude// | 39.91848141642785
                                 }
                             }
                         })
@@ -313,7 +396,23 @@ watch(region, (newVal, oldVal) => {
     background: #f2f2f7;
     overflow-y: auto;
     height: 100vh;
+    min-height: 100vh;
+    padding: 10px;
     -webkit-overflow-scrolling: touch;
+
+    .loading,
+    .no-more {
+        display: flex;
+        /* 启用 flex 布局 */
+        justify-content: center;
+        /* 水平居中 */
+        align-items: center;
+        /* 垂直居中 */
+        height: 50px;
+        /* 可以根据需要调整高度 */
+        font-size: 14px;
+        color: #666;
+    }
 
     .search_container {
         padding-top: 4rpx;
@@ -373,11 +472,12 @@ watch(region, (newVal, oldVal) => {
     }
 
     .chat-page {
-        margin-bottom: 90rpx;
+        // margin-bottom: 90rpx;
         max-width: 420px;
         flex: 1;
         /* 占满剩余空间 */
         padding: 10px;
+        padding-bottom: 80rpx;
         border-radius: 8px;
 
         .empty-tip {
