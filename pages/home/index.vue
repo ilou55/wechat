@@ -2,24 +2,30 @@
     <view class="home_page">
 
         <view class="flex between center search_container">
-            <view class="search_bar flex center between ">
-                <!-- 输入框 -->
-                <input class="search_input" placeholder="请输入内容" />
-                <!-- 搜索图标 -->
-                <image class="search_icon" src="/static/icon/search.png" mode="widthFix" />
+            <!-- 搜索栏 -->
+            <view style="flex: 9;">
+                <SearchBar v-model="keyword" placeholder="搜索关键内容" @search="onSearch" />
             </view>
+
             <!-- 城市选择器 -->
             <view class="address">
-                <CityPicker v-model="region"> </CityPicker>
+                <CityPicker v-model="region" />
             </view>
         </view>
 
         <view class="chat-page">
             <!-- 聊天消息列表 -->
-            <view v-if="chatList.length > 0" v-for="(item, idx) in chatList" :key="idx" @click="goDetail(item)"
+            <view v-if="isSearching" v-for="(item, idx) in serachList" :key="idx" @click="goDetail(item)"
+                class="chat-item">
+                <MessageCard :avatar="item.avatar" :keyword="keyword" :name="item.username"
+                    :time="formatTime(item.create_time)" :location="(item.rooms || []).filter(r => r.trim() !== '全国')"
+                    :title="item.f_type" :content="item.content" :images="item.mediaList" />
+            </view>
+            <view v-else-if="chatList.length > 0" v-for="(item, id) in chatList" :key="id" @click="goDetail(item)"
                 class="chat-item">
                 <MessageCard :avatar="item.avatar" :name="item.username" :time="formatTime(item.create_time)"
-                   :location="(item.rooms || []).filter(r => r.trim() !== '全国')" :content="item.content" :images="item.mediaList" />
+                    :location="(item.rooms || []).filter(r => r.trim() !== '全国')" :title="item.f_type"
+                    :content="item.content" :images="item.mediaList" />
             </view>
             <view v-else class="empty-tip">
                 暂时没有需求哦
@@ -89,12 +95,61 @@ import BasePopup from '@/components/BasePopup/BasePopup.vue'
 import MediaUploader from '@/components/MediaUploader/MediaUploader.vue'
 import CityPicker from '@/components/CityPicker'
 import { navigateTo } from "@/utils/route"
+import { SearchBar } from "@/components/ui/SearchBar"
 import { request } from '../../api/request';
 
-const showPopup = ref(false)
+const keyword = ref('')
+const serachList = ref([])
+const isSearching = computed(() => !!keyword.value)
+const searchPage = ref(1)
+const searchNoMore = ref(false)
+
+const onSearch = (val) => {
+    keyword.value = val
+
+    // 重置
+    serachList.value = []
+    searchPage.value = 1
+    searchNoMore.value = false
+
+    fetchSearch()
+}
+
+
+const fetchSearch = () => {
+    if (loading.value || searchNoMore.value) return
+
+    loading.value = true
+
+    request("/search/chat", {
+        params: {
+            page: searchPage.value,
+            pageSize: pageSize.value,
+            keyword: keyword.value
+        }
+    }).then((res) => {
+        if (res.success) {
+            const list = res.data
+
+            serachList.value.push(...list)
+
+            if (list.length < pageSize.value) {
+                searchNoMore.value = true
+            } else {
+                searchPage.value++
+            }
+        }
+    }).finally(() => {
+        loading.value = false
+    })
+}
+
+
+
+
 const region = ref(["全国", "全国", "全国"])
 const fileList = ref([])
-
+const showPopup = ref(false)  // 控制弹窗显示
 const options = ['工商财务', '执照收转', '地址托管', '疑难业务', '资质办证', '金融牌照', '其他']
 const selectedOption = ref(options[0])
 const send_city = ref("")
@@ -103,10 +158,8 @@ const loading = ref(false)
 const noMore = ref(false)
 const page = ref(1)
 const pageSize = ref(10)
-// 搜索框值
-const searchValue = ref('')
-const bottomMarker = ref(null)
 let observer = null
+
 
 const getList = async () => {
     if (loading.value || noMore.value || page.value == 1) return
@@ -122,51 +175,51 @@ const getList = async () => {
     }
     socketManager.ws_send(data)
         .then((res) => {
-            console.log(res, "more")
-            // if (res?.type == "more_msg") {
-            //     chatList.value.push(msg.data)
-            // }
-            // uni.showToast({
-            //     title: '发布成功',
-            //     icon: 'success'
-            // console.log('✅ 发送成功（服务端已确认）')
+            // console.log(res, "more")
             loading.value = false
             page.value++
         })
         .catch(err => {
             console.log(err)
+            noMore.value = true
             // uni.showToast({
             //     title: '',
             //     icon: 'error'
             // })
         })
-
-    // 模拟接口请求
-    // await new Promise(res => setTimeout(res, 500))
-
-    // const list = Array.from({ length: 10 }).map((_, i) => ({
-    //     content: `消息 ${page.value * 10 + i + 1}`
-    // }))
-
-    // if (list.length < pageSize.value) noMore.value = true
-
-    // chatList.value.push(
-
-
 }
 
 onMounted(() => {
     // 等 DOM 渲染完再绑定
     nextTick(() => {
         observer = uni.createIntersectionObserver()
+        // observer.relativeToViewport().observe('#bottomMarker', (res) => {
+        //     // console.log('元素进入屏幕', res)
+        //     if (res.intersectionRatio > 0) {
+        //         getList()
+        //         // console.log('触发刷新')
+        //     }
+        // })
         observer.relativeToViewport().observe('#bottomMarker', (res) => {
-            // console.log('元素进入屏幕', res)
             if (res.intersectionRatio > 0) {
-                getList()
-                // console.log('触发刷新')
+                if (isSearching.value) {
+                    // 🟡 搜索分页
+                    fetchSearch()
+                } else {
+                    // 🔵 正常WS分页
+                    getList()
+                }
             }
         })
     })
+})
+
+watch(keyword, (val) => {
+    if (!val) {
+        serachList.value = []
+        searchPage.value = 1
+        searchNoMore.value = false
+    }
 })
 
 onBeforeUnmount(() => {
@@ -333,7 +386,6 @@ onMounted(() => {
     //     }
     // }, "POST")
 
-
     if (uni.getStorageSync('openid')) {
         // console.log('定位失败')
         uni.requirePrivacyAuthorize({
@@ -342,7 +394,7 @@ onMounted(() => {
                     type: 'gcj02',
                     success(res) {
                         console.log('定位成功', res.latitude, res.longitude)
-                        request("api/update_user", {
+                        request("/update_user", {
                             data: {
                                 address: {
                                     lat: res.latitude,//| 116.3969921072894
@@ -373,7 +425,6 @@ onMounted(() => {
 watch(region, (newVal, oldVal) => {
     const city = newVal[1] || '全国'
     const district = newVal[2] || '全国'
-
     // console.log('切换城市:', city, district)
 
     // 通知后端切换
@@ -417,27 +468,6 @@ watch(region, (newVal, oldVal) => {
     .search_container {
         padding-top: 4rpx;
         padding: 0rpx 20rpx;
-
-        .search_bar {
-            flex: 9;
-            height: 80rpx;
-            // margin: 0 20rpx;
-            background-color: #fff;
-            border-radius: 110rpx; // 圆角，可以根据需要调整
-
-            .search_icon {
-                width: 40rpx;
-                height: 40rpx;
-                margin-right: 10rpx;
-            }
-
-            .search_input {
-                flex: 1;
-                border: none;
-                font-size: 28rpx;
-                height: 100%;
-            }
-        }
 
 
         .address {
