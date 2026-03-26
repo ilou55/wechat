@@ -32,6 +32,12 @@
 			"root": "pages/subpkg_one",
 			"pages": [
 				{
+					"path": "myVip/index",
+					"style": {
+						"navigationBarTitleText": "我的会员"
+					}
+				},
+				{
 					"path": "order/index",
 					"style": {
 						"navigationBarTitleText": "我的订单"

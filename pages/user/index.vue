@@ -155,7 +155,12 @@ const busslist = ref([{
     title: "我的微信",
     icon: 'https://minion.qishunyi.com/static/1f469226-e6bd-4e1d-a679-dd8da21cf541.png',
     pageRoute: "wxChat"
+}, {
+    title: "我的会员",
+    icon: 'https://minion.qishunyi.com/static/1ced0818-9297-4761-92a0-da01d62faaab.png',
+    pageRoute: "myVip"
 }])
+
 const adminlist = ref([])
 const pagelist = ref([
     {

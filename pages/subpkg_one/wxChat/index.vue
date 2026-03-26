@@ -41,14 +41,23 @@
         </view>
 
         <!-- 是否公开 -->
-        <!-- <div class="ulli">
-            <div class="row">
-                <div class="col-3 taituoleftxt">是否公开：</div>
-                <div class="col-9">
-                    <input type="checkbox" v-model="isopen" /> 公开
-                </div>
-            </div>
-        </div> -->
+        <view class="ulli align-center ">
+            <view class="row">
+                <view class="col-3 taituoleftxt">联系方式：</view>
+                <switch :checked="wx_visible" @change="e => wx_visible = e.detail.value" />
+                <text style="margin-left: 10rpx;">
+                    {{ wx_visible ? '公开' : '私密' }}
+                </text>
+            </view>
+        </view>
+        <!-- <view class="ulli">
+            <view class="row">
+                <view class="col-3 taituoleftxt">是否公开：</view>
+                <view class="col-9">
+                    <switch :checked="wx_visible" @change="e => wx_visible = e.detail.value" />
+                </view>
+            </view>
+        </view> -->
 
         <!-- 提交按钮 -->
         <div :class="subing ? 'bottomsub back' : 'bottomsub'" @click="submit">
@@ -61,48 +70,42 @@
 import { request } from '@/api/request'
 import { updateUser } from "@/api/user"
 import { uploadFile } from "@/api/upload"
-import { onMounted, onBeforeUnmount, computed, ref, watch } from 'vue'
+import { onMounted, ref } from 'vue'
 
 const openid = ref('')
-
-const license = ref([]) // 存放二维码图片列表
-const isopen = ref(true)
+const license = ref([]) // [{ url: '' }]
 const subtext = ref('提交')
 const subing = ref(false)
-
+const wx_visible = ref(true)
 
 const wxID = ref('')
-const phone = ref('') // 示例已有值
+const phone = ref('')
 
+// 页面加载
+onMounted(() => {
+    const id = uni.getStorageSync('openid')
+    const userInfoStr = uni.getStorageSync("userInfo") || "{}"
+    phone.value = uni.getStorageSync('phone') || ''
+    const userInfo = JSON.parse(userInfoStr)
+
+    // ✅ 防止空值
+    license.value = userInfo?.wxQR
+        ? [{ url: userInfo.wxQR }]
+        : []
+
+    wxID.value = userInfo?.wxID || ''
+    wx_visible.value = userInfo?.wx_visible ?? true
+    if (id) {
+        openid.value = id
+    }
+})
+
+// 使用手机号
 const getmephone = () => {
     wxID.value = phone.value
 }
 
-// 模拟你的接口 URL 对象
-const Urls = {
-    m: () => ({
-        getoneweixin: '/api/getoneweixin',
-        upopenidwx: '/api/upopenidwx'
-    })
-}
-
-// 页面加载获取 openid
-onMounted(() => {
-    const openid = uni.getStorageSync('openid')
-    const userInfoStr = uni.getStorageSync("userInfo") || "{}"
-    phone.value = uni.getStorageSync('phone') || ''
-    const userInfo = JSON.parse(userInfoStr)
-    license.value = [{
-        url: userInfo?.wxQR
-    }]
-    wxID.value = userInfo?.wxID
-    if (openid) {
-        openid.value = openid
-    }
-})
-
-
-// 选择图片
+// 选图
 function chooseImage() {
     uni.chooseImage({
         count: 1,
@@ -111,50 +114,80 @@ function chooseImage() {
         success: (res) => {
             const tempFilePaths = res.tempFilePaths
             if (tempFilePaths.length) {
-                license.value = [{ url: tempFilePaths[0] }] // 只保留一张
+                license.value = [{
+                    url: tempFilePaths[0] // ✅ 本地路径
+                }]
             }
-        },
-        fail: (err) => {
-            console.log('选择图片失败', err)
         }
     })
 }
 
-// 删除图片
+// 删除
 function deletePic(index) {
     license.value.splice(index, 1)
 }
 
-// 图片预览
+// 预览
 function picpreview(index) {
-    const urls = license.value.map((item) => item.url)
+    const urls = license.value.map(i => i.url)
     uni.previewImage({
         current: urls[index],
         urls
     })
 }
 
-const submit = () => {
+// 提交
+const submit = async () => {
+    if (subing.value) return
+
     subing.value = true
     subtext.value = '提交中...'
-    if (license.value.length > 0) {
-        console.log(license.value)
-        // 上传到后端
-        uploadFile(license.value[0])
-            .then((url) => {
-                license.value[0] = url
-            })
-            .catch((err) => {
-                console.error('上传失败', err)
 
-            })
-    }
-    updateUser(
-        {
-            wxID: wxID.value,
-            wxQR: license.value[0].url
+    try {
+        let finalUrl = ''
+
+        if (license.value.length > 0) {
+            const filePath = license.value[0].url
+
+            if (!filePath.startsWith('http')) {
+                finalUrl = await uploadFile(filePath)
+                license.value[0].url = finalUrl
+            } else {
+                finalUrl = filePath
+            }
         }
-    )
+
+        // ✅ 更新后端
+        await updateUser({
+            wxID: wxID.value,
+            wxQR: finalUrl,
+            wx_visible: wx_visible.value
+        })
+
+        // ✅ 更新本地缓存（重点）
+        const userInfoStr = uni.getStorageSync("userInfo") || "{}"
+        const userInfo = JSON.parse(userInfoStr)
+
+        userInfo.wxID = wxID.value
+        userInfo.wxQR = finalUrl
+        userInfo.wx_visible = wx_visible.value
+
+        uni.setStorageSync("userInfo", JSON.stringify(userInfo))
+
+        uni.showToast({
+            title: '提交成功',
+            icon: 'success'
+        })
+
+    } catch (err) {
+        console.error(err)
+
+        uni.showToast({
+            title: '提交失败',
+            icon: 'error'
+        })
+    }
+
     subing.value = false
     subtext.value = '提交'
 }
