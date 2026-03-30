@@ -1,46 +1,7 @@
 <template>
     <div class="container">
-        <!-- 微信号 -->
 
-        <div class="ulli">
-            <div class="row align-center ">
-                <div class="col-3 taituoleftxt">微信号：</div>
-                <div class="col-9 right-column">
-                    <input type="text" class="allinput weixininput" v-model="wxID" placeholder="请输入微信号" />
-                </div>
-            </div>
-            <div class="button-wrapper" v-if="phone && !wxID">
-                <button class="getmephone" @click="getmephone">使用{{ phone }}</button>
-            </div>
-        </div>
-
-        <view class="ulli">
-            <view class="row">
-                <view class="col-3 taituoleftxt">二维码：</view>
-
-                <view class="col-9 right-column">
-                    <view class="upload-box">
-
-                        <!-- 选择按钮 -->
-                        <view class="upload-btn" v-if="!license.length" @click="chooseImage">
-                            <text class="upload-icon">+</text>
-                            <text class="upload-text">上传二维码</text>
-                        </view>
-
-                        <!-- 图片预览 -->
-                        <view v-if="license.length" class="preview-wrapper">
-                            <image :src="license[0].url" class="preview-img" mode="aspectFill" @click="picpreview(0)">
-                            </image>
-
-                            <view class="delete-btn" @click="deletePic(0)">×</view>
-                        </view>
-
-                    </view>
-                </view>
-            </view>
-        </view>
-
-   
+11
     </div>
 </template>
 
@@ -100,75 +61,7 @@ function chooseImage() {
     })
 }
 
-// 删除
-function deletePic(index) {
-    license.value.splice(index, 1)
-}
 
-// 预览
-function picpreview(index) {
-    const urls = license.value.map(i => i.url)
-    uni.previewImage({
-        current: urls[index],
-        urls
-    })
-}
-
-// 提交
-const submit = async () => {
-    if (subing.value) return
-
-    subing.value = true
-    subtext.value = '提交中...'
-
-    try {
-        let finalUrl = ''
-
-        if (license.value.length > 0) {
-            const filePath = license.value[0].url
-
-            if (!filePath.startsWith('http')) {
-                finalUrl = await uploadFile(filePath)
-                license.value[0].url = finalUrl
-            } else {
-                finalUrl = filePath
-            }
-        }
-
-        // ✅ 更新后端
-        await updateUser({
-            wxID: wxID.value,
-            wxQR: finalUrl,
-            wx_visible: wx_visible.value
-        })
-
-        // ✅ 更新本地缓存（重点）
-        const userInfoStr = uni.getStorageSync("userInfo") || "{}"
-        const userInfo = JSON.parse(userInfoStr)
-
-        userInfo.wxID = wxID.value
-        userInfo.wxQR = finalUrl
-        userInfo.wx_visible = wx_visible.value
-
-        uni.setStorageSync("userInfo", JSON.stringify(userInfo))
-
-        uni.showToast({
-            title: '提交成功',
-            icon: 'success'
-        })
-
-    } catch (err) {
-        console.error(err)
-
-        uni.showToast({
-            title: '提交失败',
-            icon: 'error'
-        })
-    }
-
-    subing.value = false
-    subtext.value = '提交'
-}
 </script>
 
 <style scoped lang="scss">

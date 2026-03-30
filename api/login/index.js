@@ -28,6 +28,7 @@ const login = (encryptedData = "", iv = "") => {
                         const token = res?.data?.token
                         const openid = res?.data?.openid
                         const phone = res?.data?.phone
+                        console.log(res)
 
                         if (token) {
                             uni.setStorageSync("openid", openid)
