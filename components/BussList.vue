@@ -52,7 +52,7 @@ const modeComputed = computed(() => {
 function handleClick(item, e) {
     // console.log(item)
     const url = '../subpkg_one/' + item.pageRoute + '/index'
-    // console.log(url)
+    console.log(url)
     navigateTo(url)
 }
 

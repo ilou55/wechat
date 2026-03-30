@@ -1,7 +1,7 @@
 // common/env.js
 
-const isDev = false
-// const isDev = true
+// const isDev = false
+const isDev = true
 
 const PRO_BASE_URL = "dev.qishunyi.com"
 const DEV_BASE_URL = "127.0.0.1:8000"
