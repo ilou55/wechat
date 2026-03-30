@@ -49,7 +49,7 @@
 
             <!-- 文字 -->
             <view class="text">
-                {{ newsinfo.content }}
+                {{ newsinfo.content || "暂时没有" }}
             </view>
 
             <!-- 图片 -->
@@ -59,6 +59,11 @@
             </view>
 
         </view>
+        <view class="flex adminContainer" v-if="rank != 0">
+            <view class="admin">查看</view>
+            <view class="admin">封号</view>
+        </view>
+
         <!-- <view class="content">
             <rich-text :nodes="htmlContent(newsinfo.content, newsinfo.mediaList)"></rich-text>
         </view> -->
@@ -79,6 +84,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import { request } from "@/api/request"
 
 const newsinfo = ref({})
+const admin = ref(false)
 
 onLoad((options) => {
     // console.log('页面参数', options)
@@ -86,7 +92,8 @@ onLoad((options) => {
         ...newsinfo.value,
         title: options?.title || ""
     }
-    request("/get_chat_detail", {
+    const admin = uni.getStorageSync("admin") || false
+    request("/chat/detail", {
         data: {
             id: options.id
         }
@@ -229,6 +236,15 @@ function callphone() {
     font-size: 14px;
     font-weight: bold;
 }
+
+.adminContainer {
+
+    .admin {
+        background: #ff6600;
+        color: white;
+    }
+}
+
 
 .bottomsub {
     position: fixed;
